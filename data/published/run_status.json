@@ -18,5 +18,6 @@
       "ok": true,
       "message": "22017 player-weeks through 2026 week 12; model fit on 1990 team-games; actual points filled for 1799 player-slates"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }

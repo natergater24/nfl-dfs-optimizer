@@ -1,0 +1,13 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9668508287292817,
+  "sims_fingerprint": "4ff41d908966b1a091c75754d8fb000eb9f59b606b895d7e60326660d3703588",
+  "built_at_utc": "2026-12-01T19:00:47+00:00",
+  "draft_group_id": 157564,
+  "name": "Main",
+  "start": "2026-12-01T19:00:00",
+  "games": 6,
+  "odds_remaining": "498",
+  "slate_date": "2026-12-01"
+}
