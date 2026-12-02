@@ -1,0 +1,13 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9772727272727273,
+  "sims_fingerprint": "c988b58fc2266862f593e50cdafd873a1c5d50d023b141ec5690052867bb1420",
+  "built_at_utc": "2026-12-02T19:01:21+00:00",
+  "draft_group_id": 157735,
+  "name": "Turbo",
+  "start": "2026-12-02T20:00:00",
+  "games": 6,
+  "odds_remaining": "494",
+  "slate_date": "2026-12-02"
+}
