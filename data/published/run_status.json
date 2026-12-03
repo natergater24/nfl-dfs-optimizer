@@ -1,23 +1,43 @@
 {
-  "stage": "tuesday",
-  "started": "2026-12-01T09:00:05",
-  "finished": "2026-12-01T09:00:11",
+  "stage": "thursday",
+  "started": "2026-12-03T09:00:06",
+  "finished": "2026-12-03T09:36:31",
   "ok": true,
   "steps": [
     {
-      "name": "salaries",
-      "started": "2026-12-01T09:00:05",
-      "finished": "2026-12-01T09:00:06",
+      "name": "salaries_if_stale",
+      "started": "2026-12-03T09:00:06",
+      "finished": "2026-12-03T09:00:06",
       "ok": true,
-      "message": "566 players, 11 games (draftkings)"
+      "message": "skipped: this week's salaries are already downloaded"
     },
     {
-      "name": "stats",
-      "started": "2026-12-01T09:00:06",
-      "finished": "2026-12-01T09:00:11",
+      "name": "stats_if_missing",
+      "started": "2026-12-03T09:00:06",
+      "finished": "2026-12-03T09:00:06",
       "ok": true,
-      "message": "22017 player-weeks through 2026 week 12; model fit on 1990 team-games; actual points filled for 1799 player-slates"
+      "message": "skipped: stats current through 2026 week 12"
+    },
+    {
+      "name": "vegas",
+      "started": "2026-12-03T09:00:06",
+      "finished": "2026-12-03T09:00:07",
+      "ok": true,
+      "message": "29 games with lines; Odds API requests remaining: 490"
+    },
+    {
+      "name": "build",
+      "started": "2026-12-03T09:00:07",
+      "finished": "2026-12-03T09:30:44",
+      "ok": true,
+      "message": "9 contest types built; name match rate 84%; unmatched: AJ Henning, Ahmani Marshall, Andrew DePaola, Antwane Wells Jr., Ben Mann, Brady Boyd, Brock Lampe, CJ Dippre, Caden Prieskorn, Cam Miller; WARNING: injury news unavailable (ConnectionError)"
+    },
+    {
+      "name": "other_slates",
+      "started": "2026-12-03T09:30:44",
+      "finished": "2026-12-03T09:36:31",
+      "ok": true,
+      "message": "1 of 1 other slate(s) built: Thu-Mon; WARNING: injury news unavailable (ConnectionError)"
     }
-  ],
-  "publish": "published to GitHub"
+  ]
 }
