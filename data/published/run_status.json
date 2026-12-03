@@ -39,5 +39,6 @@
       "ok": true,
       "message": "1 of 1 other slate(s) built: Thu-Mon; WARNING: injury news unavailable (ConnectionError)"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }
