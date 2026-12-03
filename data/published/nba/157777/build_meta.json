@@ -1,13 +1,13 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.9464285714285714,
-  "sims_fingerprint": "3d49d0be999fbe8b99a28af8caf4227801d4f02a516a25715969693d4fddcf77",
-  "built_at_utc": "2026-12-03T19:01:59+00:00",
+  "stats_match_rate": 0.9454545454545454,
+  "sims_fingerprint": "2bf1b7939cd741457f4c7c7f78c52b51cd18629fb238534b5348deee732af1fd",
+  "built_at_utc": "2026-12-03T23:33:27+00:00",
   "draft_group_id": 157777,
   "name": "Night",
   "start": "2026-12-03T20:00:00",
   "games": 2,
-  "odds_remaining": "488",
+  "odds_remaining": "486",
   "slate_date": "2026-12-03"
 }
