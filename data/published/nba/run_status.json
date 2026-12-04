@@ -1,36 +1,36 @@
 {
   "stage": "nba",
-  "started": "2026-12-03T18:30:05",
-  "finished": "2026-12-03T18:33:28",
+  "started": "2026-12-04T14:00:16",
+  "finished": "2026-12-04T14:00:56",
   "ok": true,
   "steps": [
     {
       "name": "nba_salaries",
-      "started": "2026-12-03T18:30:05",
-      "finished": "2026-12-03T18:30:07",
+      "started": "2026-12-04T14:00:16",
+      "finished": "2026-12-04T14:00:17",
       "ok": true,
-      "message": "2 NBA Classic slate(s): Main (3 games), Night (2 games)"
+      "message": "1 NBA Classic slate(s): Main (2 games)"
     },
     {
       "name": "nba_vegas_if_stale",
-      "started": "2026-12-03T18:30:07",
-      "finished": "2026-12-03T18:30:07",
+      "started": "2026-12-04T14:00:17",
+      "finished": "2026-12-04T14:00:17",
       "ok": true,
-      "message": "7 NBA games listed; Odds API requests remaining: 486"
+      "message": "4 NBA games listed; Odds API requests remaining: 484"
     },
     {
       "name": "nba_stats_if_missing",
-      "started": "2026-12-03T18:30:07",
-      "finished": "2026-12-03T18:30:07",
+      "started": "2026-12-04T14:00:17",
+      "finished": "2026-12-04T14:00:20",
       "ok": true,
       "message": "season stats 2026 and 2027 ready"
     },
     {
       "name": "nba_build",
-      "started": "2026-12-03T18:30:07",
-      "finished": "2026-12-03T18:33:28",
+      "started": "2026-12-04T14:00:20",
+      "finished": "2026-12-04T14:00:56",
       "ok": true,
-      "message": "2 of 2 NBA slate(s) built; WARNING: injury news unavailable (ConnectionError)"
+      "message": "1 of 1 NBA slate(s) built"
     }
   ]
 }
