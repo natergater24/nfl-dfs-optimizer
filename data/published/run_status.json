@@ -1,43 +1,36 @@
 {
-  "stage": "sunday",
-  "started": "2026-12-06T12:52:48",
-  "finished": "2026-12-06T12:59:33",
+  "stage": "sunday_late",
+  "started": "2026-12-06T12:59:38",
+  "finished": "2026-12-06T13:04:39",
   "ok": true,
   "steps": [
     {
       "name": "salaries",
-      "started": "2026-12-06T12:52:48",
-      "finished": "2026-12-06T12:52:50",
+      "started": "2026-12-06T12:59:38",
+      "finished": "2026-12-06T12:59:40",
       "ok": true,
       "message": "579 players, 11 games (draftkings)"
     },
     {
-      "name": "stats_if_missing",
-      "started": "2026-12-06T12:52:50",
-      "finished": "2026-12-06T12:52:50",
+      "name": "vegas_if_stale",
+      "started": "2026-12-06T12:59:40",
+      "finished": "2026-12-06T12:59:40",
       "ok": true,
-      "message": "skipped: stats current through 2026 week 12"
-    },
-    {
-      "name": "vegas",
-      "started": "2026-12-06T12:52:50",
-      "finished": "2026-12-06T12:52:50",
-      "ok": true,
-      "message": "27 games with lines; Odds API requests remaining: 476"
+      "message": "skipped: lines fetched 7 min ago"
     },
     {
       "name": "build",
-      "started": "2026-12-06T12:52:50",
-      "finished": "2026-12-06T12:57:08",
+      "started": "2026-12-06T12:59:40",
+      "finished": "2026-12-06T13:03:11",
       "ok": true,
       "message": "9 contest types built; name match rate 84%; unmatched: AJ Henning, Ahmani Marshall, Andrew DePaola, Antwane Wells Jr., Ben Mann, Brady Boyd, Brock Lampe, CJ Dippre, Caden Prieskorn, Cam Miller"
     },
     {
       "name": "other_slates",
-      "started": "2026-12-06T12:57:08",
-      "finished": "2026-12-06T12:59:33",
+      "started": "2026-12-06T13:03:11",
+      "finished": "2026-12-06T13:04:39",
       "ok": true,
-      "message": "5 of 6 other slate(s) built: Sun-Mon, Early Only, Afternoon Only, Afternoon Turbo, Primetime; WARNING: Mon-Thu slate not rebuilt (RuntimeError)"
+      "message": "3 of 6 other slate(s) built: Afternoon Only, Afternoon Turbo, Primetime; WARNING: Sun-Mon slate not rebuilt (ValueError); WARNING: Early Only slate not rebuilt (ValueError); WARNING: Mon-Thu slate not rebuilt (RuntimeError)"
     }
   ]
 }
