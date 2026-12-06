@@ -1,0 +1,26 @@
+{
+  "draft_group_id": 157402,
+  "contest_type_id": 21,
+  "start": "2026-12-06T20:20:00",
+  "game_count": 2,
+  "name": "Primetime",
+  "source": "draftkings",
+  "players": 104,
+  "built_at": "2026-12-06T12:59:31",
+  "built_at_utc": "2026-12-06T17:59:31+00:00",
+  "n_sims": 5000,
+  "match_rate": 0.8875,
+  "unmatched": [
+    "Anthony Smith",
+    "Daniel Sobkowicz",
+    "Drew Allar",
+    "Emmanuel Henderson Jr.",
+    "Josh Kelly",
+    "Lake McRee",
+    "Michael Trigg",
+    "Ricky White III",
+    "Will Howard"
+  ],
+  "slate_date": "2026-12-06",
+  "slate_name": "Primetime slate"
+}

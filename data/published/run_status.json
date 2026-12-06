@@ -1,44 +1,43 @@
 {
-  "stage": "thursday",
-  "started": "2026-12-03T09:00:06",
-  "finished": "2026-12-03T09:36:31",
+  "stage": "sunday",
+  "started": "2026-12-06T12:52:48",
+  "finished": "2026-12-06T12:59:33",
   "ok": true,
   "steps": [
     {
-      "name": "salaries_if_stale",
-      "started": "2026-12-03T09:00:06",
-      "finished": "2026-12-03T09:00:06",
+      "name": "salaries",
+      "started": "2026-12-06T12:52:48",
+      "finished": "2026-12-06T12:52:50",
       "ok": true,
-      "message": "skipped: this week's salaries are already downloaded"
+      "message": "579 players, 11 games (draftkings)"
     },
     {
       "name": "stats_if_missing",
-      "started": "2026-12-03T09:00:06",
-      "finished": "2026-12-03T09:00:06",
+      "started": "2026-12-06T12:52:50",
+      "finished": "2026-12-06T12:52:50",
       "ok": true,
       "message": "skipped: stats current through 2026 week 12"
     },
     {
       "name": "vegas",
-      "started": "2026-12-03T09:00:06",
-      "finished": "2026-12-03T09:00:07",
+      "started": "2026-12-06T12:52:50",
+      "finished": "2026-12-06T12:52:50",
       "ok": true,
-      "message": "29 games with lines; Odds API requests remaining: 490"
+      "message": "27 games with lines; Odds API requests remaining: 476"
     },
     {
       "name": "build",
-      "started": "2026-12-03T09:00:07",
-      "finished": "2026-12-03T09:30:44",
+      "started": "2026-12-06T12:52:50",
+      "finished": "2026-12-06T12:57:08",
       "ok": true,
-      "message": "9 contest types built; name match rate 84%; unmatched: AJ Henning, Ahmani Marshall, Andrew DePaola, Antwane Wells Jr., Ben Mann, Brady Boyd, Brock Lampe, CJ Dippre, Caden Prieskorn, Cam Miller; WARNING: injury news unavailable (ConnectionError)"
+      "message": "9 contest types built; name match rate 84%; unmatched: AJ Henning, Ahmani Marshall, Andrew DePaola, Antwane Wells Jr., Ben Mann, Brady Boyd, Brock Lampe, CJ Dippre, Caden Prieskorn, Cam Miller"
     },
     {
       "name": "other_slates",
-      "started": "2026-12-03T09:30:44",
-      "finished": "2026-12-03T09:36:31",
+      "started": "2026-12-06T12:57:08",
+      "finished": "2026-12-06T12:59:33",
       "ok": true,
-      "message": "1 of 1 other slate(s) built: Thu-Mon; WARNING: injury news unavailable (ConnectionError)"
+      "message": "5 of 6 other slate(s) built: Sun-Mon, Early Only, Afternoon Only, Afternoon Turbo, Primetime; WARNING: Mon-Thu slate not rebuilt (RuntimeError)"
     }
-  ],
-  "publish": "published to GitHub"
+  ]
 }
