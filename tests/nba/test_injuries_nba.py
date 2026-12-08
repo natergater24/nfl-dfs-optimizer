@@ -129,7 +129,7 @@ def test_lean_out_excluded_everywhere_nba(plain_slate):
     for k in keys:
         lineup = r0[r0.contest_key == k].dk_id.tolist()
         bk = L.injury_backups(tagged, sims, fs, lineup, NBA_CONTEST_TYPES[k])
-        assert len(bk) == 1 and bk.tagged_dk_id.iat[0] == second
+        assert set(bk.tagged_dk_id) == {second}
         assert fav not in {int(i) for ids_ in bk.in_dk_ids for i in ids_}
     # the user's lock still wins, with a warning
     ids, _ = L.best_lineup(tagged, sims, field, contest, locks=[fav], n_candidates=1)
@@ -181,7 +181,7 @@ def test_nba_backup_respects_slots_and_two_games():
     field = sample_field(tagged, 200, np.random.default_rng(2))
     fs = lineup_scores(sims, field)
     bk = L.injury_backups(tagged, sims, fs, ids, NBA_CONTEST_TYPES["double_up"])
-    assert list(bk.columns) == BACKUP_COLUMNS and len(bk) == 1
+    assert list(bk.columns) == BACKUP_COLUMNS and bk.tagged_dk_id.nunique() == 1
     r = bk.iloc[0]
     assert r.tagged_dk_id == one and r.kind == "1:1" and star not in list(r.in_dk_ids)
     j = int(r.in_dk_ids[0])

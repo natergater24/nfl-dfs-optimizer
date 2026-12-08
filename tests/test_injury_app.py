@@ -334,3 +334,13 @@ def test_non_injury_unplayable_still_blocks_export(injured_pub):
     pool.loc[pool.dk_id == other, "playable"] = False                          # unplayable, but not injured
     st_ = view_builder.lineup_status(mine, pool)
     assert not st_["valid"] and any("ruled out" in m for m in st_["messages"])
+
+
+def test_backup_line_alternative_wording():
+    from nfldfs_app import ui
+    b = {"tagged_dk_id": 1, "kind": "two-player", "out_dk_ids": [1, 2], "in_dk_ids": [3, 4],
+         "remaining_salary": 100, "metric_before": 0.12, "metric_after": 0.13, "message": ""}
+    names = {1: "Jahmyr Gibbs", 2: "Kendre Miller", 3: "Player B", 4: "Player D"}
+    line = ui.backup_line(b, names, alternative=True)
+    assert line.startswith("Or, using the extra salary:") and "**Player B**" in line and "Jahmyr Gibbs" in line
+    assert "\\$100 left" in line and "12% → 13%" in line

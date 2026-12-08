@@ -411,12 +411,18 @@ def _ids(v) -> list[int]:
     return [int(x) for x in list(v)]
 
 
-def backup_line(b, name_of: dict) -> str:
-    """"If X sits: Y — $1,200 left, 31% → 29%" (markdown, $ escaped) for one injury_backups row."""
+def backup_line(b, name_of: dict, alternative: bool = False) -> str:
+    """"If X sits: Y — $1,200 left, 31% → 29%" (markdown, $ escaped) for one injury_backups row; an
+    `alternative` (the two-player rework shown under the 1:1) reads "Or, using the extra salary: …"."""
     outs, ins = _ids(b["out_dk_ids"]), _ids(b["in_dk_ids"])
     who = safe(name_of.get(int(b["tagged_dk_id"]), "He"))
     if b["kind"] == "none" or not ins:
         return f"If **{who}** sits: {b['message']}"
+    if alternative:
+        names = ", ".join(f"**{safe(name_of.get(i, i))}**" for i in ins)
+        gone = ", ".join(safe(name_of.get(o, o)) for o in outs)
+        return (f"Or, using the extra salary: {names} for {gone} — \\${int(b['remaining_salary']):,} left, "
+                f"{float(b['metric_before']):.0%} → {float(b['metric_after']):.0%}")
     names = ", ".join(f"**{safe(name_of.get(i, i))}**" for i in ins)
     extra = [safe(name_of.get(o, o)) for o in outs if o != int(b["tagged_dk_id"])]
     also = f" (also moves out {', '.join(map(str, extra))})" if extra else ""
@@ -533,9 +539,9 @@ def injury_watch(pool: pd.DataFrame, ids, backups, key_prefix: str, on_apply, no
             if not len(rows):
                 st.caption("No backup computed for this player.")
                 continue
-            b = rows.iloc[0]
-            c = st.columns([7, 1], vertical_alignment="center")
-            c[0].markdown(backup_line(b, name_of))
-            if b["kind"] != "none" and c[1].button("Apply", key=f"{key_prefix}_backup_{t}"):
-                new, slot = apply_backup(ids, b["out_dk_ids"], b["in_dk_ids"])
-                on_apply(new, slot)
+            for n, (_, b) in enumerate(rows.iterrows()):      # the 1:1, then a rework that spends the salary
+                c = st.columns([7, 1], vertical_alignment="center")
+                c[0].markdown(backup_line(b, name_of, alternative=n > 0))
+                if b["kind"] != "none" and c[1].button("Apply", key=f"{key_prefix}_backup_{t}" + (f"_{n}" if n else "")):
+                    new, slot = apply_backup(ids, b["out_dk_ids"], b["in_dk_ids"])
+                    on_apply(new, slot)

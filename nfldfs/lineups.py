@@ -7,7 +7,7 @@ import logging
 import numpy as np
 import pandas as pd
 
-from .config import (CANDIDATE_PERTURBATION, CONTEST_TYPES, FIELD_SIZE, MIN_SALARY_DEFAULT,
+from .config import (REWORK_MIN_GAIN, CANDIDATE_PERTURBATION, CONTEST_TYPES, FIELD_SIZE, MIN_SALARY_DEFAULT,
                      MIN_UNIQUE_PLAYERS, MAX_SWAPS_PER_POSITION, N_CANDIDATES, N_SWAPS, REBUILD_CANDIDATES,
                      SALARY_CAP, SEED, SWAP_MAX_OWN_TOURNAMENT)
 from .dk_rules import ROSTER_SLOTS, assign_slots
@@ -115,8 +115,9 @@ def _slot_of(pos, dk, rows) -> dict | None:
 
 def injury_backups(pool: pd.DataFrame, sims: np.ndarray, field_scores, lineup_rows, contest: dict,
                    per_slot: int = 10) -> pd.DataFrame:
-    """One row per tagged (non-healthy) player in the lineup: the best healthy 1:1 replacement for his slot
-    under the cap; else the best two-player rework (him + one other spot); else NO_BACKUP.
+    """Backups per tagged (non-healthy) player in the lineup: the best healthy 1:1 replacement for his slot
+    under the cap, plus the best two-player rework (him + one other spot, e.g. spending the 1:1's leftover
+    salary) when it beats the 1:1 by REWORK_MIN_GAIN or no 1:1 fits; NO_BACKUP when neither exists.
 
     lineup_rows should be in ROSTER_SLOTS order (as the published lineup), so the FLEX player is the one
     shown; rows in any other order are slotted with dk_rules.assign_slots.
@@ -153,14 +154,14 @@ def injury_backups(pool: pd.DataFrame, sims: np.ndarray, field_scores, lineup_ro
 
     out = []
     for t in tagged:
+        one = None
         cand = fits(t)
         cand = cand[total - sal[t] + sal[cand] <= SALARY_CAP]
         if len(cand):
             m = _metric(base[:, None] - sims[:, [t]] + sims[:, cand], field_scores, contest)
             b = int(np.argmax(m))
-            j = int(cand[b])
-            out.append(row(t, "1:1", [t], [j], m[b], f"If {p['name'].iat[t]} sits: {names([j])}"))
-            continue
+            one = (float(m[b]), int(cand[b]))
+            out.append(row(t, "1:1", [t], [one[1]], one[0], f"If {p['name'].iat[t]} sits: {names([one[1]])}"))
         best = None
         jt = _shortlist(fits(t), obj, sal, per_slot)
         for o in rows:
@@ -179,11 +180,11 @@ def injury_backups(pool: pd.DataFrame, sims: np.ndarray, field_scores, lineup_ro
             b = int(np.argmax(m))
             if best is None or m[b] > best[0]:
                 best = (float(m[b]), o, int(J[b]), int(K[b]))
-        if best is not None:
-            m, o, j, k = best
+        if best is not None and (one is None or best[0] - one[0] >= REWORK_MIN_GAIN):
+            m, o, j, k = best   # also worth showing when it spends the 1:1's leftover salary better
             out.append(row(t, "two-player", [t, o], [j, k], m,
                            f"If {p['name'].iat[t]} sits: {names([j, k])} for {names([t, o])}"))
-        else:
+        elif one is None:
             out.append(row(t, "none", [t], [], before, NO_BACKUP))
     return pd.DataFrame(out, columns=BACKUP_COLUMNS)
 

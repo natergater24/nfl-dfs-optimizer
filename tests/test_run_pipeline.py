@@ -915,7 +915,7 @@ def test_nfl_build_publishes_injury_files(tmp_path, monkeypatch):
     rec = lus[lus["rank"] == 0]
     tagged = rec.merge(pool[["inj_class"]], left_on="dk_id", right_index=True)
     assert len(bk) > 0 and dw in set(rec.dk_id)                          # not vacuous
-    assert len(bk) == int((tagged.inj_class != "healthy").sum())
+    assert bk.groupby(["contest_key", "tagged_dk_id"]).ngroups == int((tagged.inj_class != "healthy").sum())
     assert set(bk.contest_key) == set(tagged.loc[tagged.inj_class != "healthy", "contest_key"])
     assert set(bk.tagged_dk_id) == {dw}
     assert {int(i) for ids in bk.in_dk_ids for i in ids} <= set(pool.index[pool.inj_class == "healthy"])
@@ -1078,7 +1078,7 @@ def test_nba_build_publishes_injury_files(nba_env, monkeypatch):
         assert suggested <= has_news and not (has_news - suggested - set(pool.index[pool.inj_tag != ""]))
         rec = lus[lus["rank"] == 0].merge(pool[["inj_class"]], left_on="dk_id", right_index=True)
         assert list(bk.columns) == ["contest_key", *run_pipeline.build.lineups.BACKUP_COLUMNS]
-        assert len(bk) == int((rec.inj_class != "healthy").sum())
+        assert bk.groupby(["contest_key", "tagged_dk_id"]).ngroups == int((rec.inj_class != "healthy").sum())
         assert {int(i) for ids in bk.in_dk_ids for i in ids} <= set(pool.index[pool.inj_class == "healthy"])
         if dg == 155547:
             assert sid in set(rec.dk_id) and len(bk) > 0                   # not vacuous

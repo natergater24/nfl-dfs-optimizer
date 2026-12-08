@@ -105,7 +105,7 @@ def test_build_slate_backups_cover_rank0_lineups_with_tagged_players(injured_bui
     keys_with_q = set(lus[(lus["rank"] == 0) & (lus.dk_id == q)].contest_key)
     assert keys_with_q                                                  # the test is not vacuous
     assert set(bk.loc[bk.tagged_dk_id == q, "contest_key"]) == keys_with_q
-    assert len(bk) == len(keys_with_q) and set(bk.kind) <= {"1:1", "two-player", "none"}
+    assert set(bk.contest_key) == keys_with_q and set(bk.kind) <= {"1:1", "two-player", "none"}
     ids_in = {int(i) for ids in bk.in_dk_ids for i in ids}
     healthy = set(res["pool"].loc[res["pool"].inj_class == "healthy", "dk_id"].astype(int))
     assert ids_in <= healthy

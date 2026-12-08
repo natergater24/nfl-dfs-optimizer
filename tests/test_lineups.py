@@ -210,7 +210,7 @@ def test_backup_one_to_one(projected):
     contest = config.CONTEST_TYPES["tournament"]
     bk = lineups.injury_backups(t, tsims, fs, rows, contest)
     assert list(bk.columns) == lineups.BACKUP_COLUMNS
-    assert len(bk) == 1                                             # P is healthy: no backup row
+    assert set(bk.tagged_dk_id) == {_id(t, "AAA TE3")}                 # P is healthy: no backup row
     b = bk.iloc[0]
     assert b.tagged_dk_id == _id(t, "AAA TE3") and b.kind == "1:1"
     assert list(b.out_dk_ids) == [_id(t, "AAA TE3")] and len(b.in_dk_ids) == 1
@@ -272,7 +272,7 @@ def test_backups_without_injury_columns_use_status(projected):
     assert lineups.injury_backups(p, sims, fs, _manual_lineup(p), config.CONTEST_TYPES["tournament"]).empty
     q = p.copy()
     q.loc[q["name"] == "AAA TE3", "status"] = "Q"
-    assert len(lineups.injury_backups(q, sims, fs, _manual_lineup(q), config.CONTEST_TYPES["tournament"])) == 1
+    assert lineups.injury_backups(q, sims, fs, _manual_lineup(q), config.CONTEST_TYPES["tournament"]).tagged_dk_id.nunique() == 1
 
 
 def test_backup_uses_the_given_slot_order(projected):
@@ -287,3 +287,23 @@ def test_backup_uses_the_given_slot_order(projected):
     bk = lineups.injury_backups(t, sims, fs, rows, config.CONTEST_TYPES["tournament"])
     assert bk.kind.iloc[0] == "1:1"
     assert t.set_index("dk_id").loc[int(bk.in_dk_ids.iloc[0][0]), "position"] in ("RB", "TE")
+
+
+def test_backup_adds_two_player_rework_only_when_clearly_better(projected, monkeypatch):
+    p, sims = projected
+    t = _tagged(p, {"AAA TE3": "Q"})
+    tsims = injuries.apply_play_prob(sims, t, 7)
+    fs = _field_scores(t, tsims)
+    rows = _manual_lineup(t)
+    contest = config.CONTEST_TYPES["tournament"]
+    bk = lineups.injury_backups(t, tsims, fs, rows, contest)
+    first, extra = bk.iloc[0], bk.iloc[1:]
+    assert first.kind == "1:1"                                        # the 1:1 always comes first
+    assert len(extra) <= 1
+    for _, b in extra.iterrows():                                     # a rework that spends the freed salary
+        assert b.kind == "two-player" and len(b.in_dk_ids) == 2 and b.remaining_salary >= 0
+        assert b.metric_after - first.metric_after >= config.REWORK_MIN_GAIN
+    monkeypatch.setattr(lineups, "REWORK_MIN_GAIN", 1.0)              # nothing can beat the 1:1 by 100 pp
+    assert list(lineups.injury_backups(t, tsims, fs, rows, contest).kind) == ["1:1"]
+    monkeypatch.setattr(lineups, "REWORK_MIN_GAIN", -1.0)             # any rework counts → it is shown
+    assert list(lineups.injury_backups(t, tsims, fs, rows, contest).kind) == ["1:1", "two-player"]

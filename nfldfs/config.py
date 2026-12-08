@@ -87,6 +87,7 @@ def dk_username() -> str | None:
     value = os.getenv("DK_USERNAME", "").strip()
     return value or None
 
+REWORK_MIN_GAIN = 0.005             # a two-player backup is also shown when it beats the 1:1 by >= 0.5 pp
 Q_PLAY_PROB = 0.85                 # questionable (not lean-out) players: chance they suit up
 NEWS_MAX_AGE_H = 72                # injury blurbs older than this are ignored
 NEWS_DELAY_S = 0.2                 # pause between ESPN news requests

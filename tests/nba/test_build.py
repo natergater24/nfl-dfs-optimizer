@@ -96,7 +96,7 @@ def test_nba_build_slate_backups_cover_rank0_lineups():
     assert keys                                                          # not vacuous
     assert list(bk.columns) == ["contest_key", *BACKUP_COLUMNS]
     tagged = rec.merge(p[["dk_id", "inj_class"]], on="dk_id")
-    assert len(bk) == int((tagged.inj_class != "healthy").sum())
+    assert bk.groupby(["contest_key", "tagged_dk_id"]).ngroups == int((tagged.inj_class != "healthy").sum())
     assert set(bk.loc[bk.tagged_dk_id == q, "contest_key"]) == keys
     healthy = set(p.loc[p.inj_class == "healthy", "dk_id"].astype(int))
     assert {int(i) for ids in bk.in_dk_ids for i in ids} <= healthy
