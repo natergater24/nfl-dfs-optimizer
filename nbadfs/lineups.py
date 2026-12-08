@@ -38,7 +38,7 @@ def to_rows(pool: pd.DataFrame, dk_ids) -> list[int]:
 
 
 def generate_candidates(pool, sims, contest: dict, n: int, rng, *, min_salary: int = MIN_SALARY_DEFAULT,
-                        locks=(), excludes=()) -> list[list[int]]:
+                        locks=(), excludes=(), fixed: dict[str, int] | None = None) -> list[list[int]]:
     """Up to n distinct lineups (dk_ids, slot order): the plain optimum, then optima of objectives nudged
     toward random simulated nights. Raises InfeasibleError only if not even the first one exists."""
     base = objective_values(pool, contest["weights"])
@@ -48,7 +48,7 @@ def generate_candidates(pool, sims, contest: dict, n: int, rng, *, min_salary: i
         obj = base if k == 0 else base + CANDIDATE_PERTURBATION * (sims[rng.integers(len(sims))] - med)
         try:
             picks.append(solve_lineup(pool, obj, min_salary=min_salary, locks=locks, excludes=excludes,
-                                      previous=picks, min_unique=MIN_UNIQUE_PLAYERS))
+                                      previous=picks, min_unique=MIN_UNIQUE_PLAYERS, fixed=fixed))
         except InfeasibleError:
             if not picks:
                 raise
@@ -113,26 +113,30 @@ def _n_games(base_games: set, *new) -> np.ndarray:
 
 
 def injury_backups(pool: pd.DataFrame, sims: np.ndarray, field_scores, lineup, contest: dict,
-                   per_slot: int = 10) -> pd.DataFrame:
+                   per_slot: int = 10, *, fixed=None, exclude=None) -> pd.DataFrame:
     """One row per tagged (non-healthy) player in `lineup` (dk_ids in ROSTER_SLOTS order): the best healthy
     1:1 replacement for his slot under the cap, plus the best two-player rework (him + one other spot) when it
     beats the 1:1 by REWORK_MIN_GAIN or no 1:1 fits; else NO_BACKUP. Columns as nfldfs.lineups.BACKUP_COLUMNS.
 
     Replacements are healthy (no tag or P), recommendable, not already in the lineup, eligible for the
     slot they fill, and the new lineup keeps players from >= MIN_GAMES games. Scored with the contest
-    metric against the field (`field_scores` = lineup_scores(sims, field))."""
+    metric against the field (`field_scores` = lineup_scores(sims, field)).
+
+    Late swap: `fixed` (slot -> dk_id dict, or a set of dk_ids) are never swapped out (a tagged fixed player
+    gets no row) and `exclude` dk_ids are never brought in — see late_swap.started_constraints."""
     rows = to_rows(pool, lineup)
     p = pool if {"inj_class", "recommendable"} <= set(pool.columns) else classify(pool)
     cls = p["inj_class"].to_numpy()
-    tagged = [k for k, r in enumerate(rows) if cls[r] != "healthy"]
+    dk = p["dk_id"].to_numpy().astype(np.int64)
+    stuck = {int(d) for d in (fixed.values() if isinstance(fixed, dict) else fixed or ())}
+    tagged = [k for k, r in enumerate(rows) if cls[r] != "healthy" and int(dk[r]) not in stuck]
     if not tagged:
         return pd.DataFrame(columns=BACKUP_COLUMNS)
     sal = p["salary"].to_numpy().astype(int)
     games = p["game"].to_numpy()
-    dk = p["dk_id"].to_numpy().astype(np.int64)
     in_lineup = np.zeros(len(p), dtype=bool)
     in_lineup[rows] = True
-    free = (cls == "healthy") & recommendable(p) & ~in_lineup
+    free = (cls == "healthy") & recommendable(p) & ~in_lineup & ~np.isin(dk, [int(d) for d in exclude or ()])
     obj = objective_values(p, contest["weights"])
     total = int(sal[rows].sum())
     base = sims[:, rows].sum(axis=1)
@@ -170,7 +174,7 @@ def injury_backups(pool: pd.DataFrame, sims: np.ndarray, field_scores, lineup, c
         best = None
         jt = _shortlist(fits(kt), obj, sal, per_slot)
         for ko, o in enumerate(rows):
-            if o == t or not len(jt):
+            if o == t or int(dk[o]) in stuck or not len(jt):
                 continue
             kk = _shortlist(fits(ko), obj, sal, per_slot)
             if not len(kk):
@@ -248,12 +252,12 @@ def build_all(pool: pd.DataFrame, sims: np.ndarray, field: np.ndarray, contest_t
 
 def best_lineup(pool: pd.DataFrame, sims: np.ndarray, field: np.ndarray, contest: dict, *, locks=(),
                 excludes=(), n_candidates: int = REBUILD_CANDIDATES, seed: int = SEED,
-                min_salary: int = MIN_SALARY_DEFAULT) -> tuple[list[int], float]:
+                min_salary: int = MIN_SALARY_DEFAULT, fixed: dict[str, int] | None = None) -> tuple[list[int], float]:
     """Best lineup (dk_ids, slot order) and its contest metric under the user's locks/excludes.
-    A lock on an Out player is honored; show `out_lock_warnings` alongside."""
+    A lock on an Out player is honored; show `out_lock_warnings` alongside. `fixed`: slot -> dk_id kept there."""
     rng = np.random.default_rng(seed)
     cands = generate_candidates(pool, sims, contest, n_candidates, rng, min_salary=min_salary,
-                                locks=locks, excludes=excludes)
+                                locks=locks, excludes=excludes, fixed=fixed)
     metric = contest_metric(lineup_scores(sims, [to_rows(pool, c) for c in cands]), lineup_scores(sims, field),
                             contest["metric"])
     i = int(np.argmax(metric))

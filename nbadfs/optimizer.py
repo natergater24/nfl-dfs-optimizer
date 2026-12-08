@@ -16,18 +16,35 @@ __all__ = ["InfeasibleError", "assign_slots", "solve_lineup"]
 
 def solve_lineup(pool: pd.DataFrame, objective: np.ndarray, *, min_salary: int = MIN_SALARY_DEFAULT,
                  max_salary: int = SALARY_CAP, locks=(), excludes=(), previous=(),
-                 min_unique: int = MIN_UNIQUE_PLAYERS) -> list[int]:
+                 min_unique: int = MIN_UNIQUE_PLAYERS, fixed: dict[str, int] | None = None) -> list[int]:
     """Best lineup as 8 dk_ids in ROSTER_SLOTS order. `objective` is aligned with pool rows.
     App-made picks come from recommendable players only (no D/OUT/IR, no "news leans out"; pools without
     injury columns: playable). Locks force a player in whatever his tag (the user's lock wins); `previous` is an
-    iterable of dk_id collections, each of which the new lineup must differ from by >= `min_unique`."""
+    iterable of dk_id collections, each of which the new lineup must differ from by >= `min_unique`.
+    `fixed` maps slot -> dk_id: that player fills that exact slot whatever his tag or `excludes` (late swap)."""
     dkid = pool["dk_id"].to_numpy().astype(np.int64)
     sal = pool["salary"].to_numpy().astype(int)
     ok = recommendable(pool)
     games = pool["game"].to_numpy()
-    slots_of = list(pool["slots"])
-    lock_ids = {int(d) for d in locks}
-    excluded = {int(d) for d in excludes}
+    slots_of = [list(s) for s in pool["slots"]]
+    fixed = {str(s): int(d) for s, d in (fixed or {}).items()}
+    fixed_at = {d: s for s, d in fixed.items()}
+    bad = [s for s in fixed if s not in ROSTER_SLOTS]
+    if bad or len(fixed_at) < len(fixed):
+        raise InfeasibleError(f"Bad fixed slots {fixed}: each roster slot and player may be fixed once")
+    gone = set(fixed_at) - set(dkid.tolist())
+    if gone:
+        raise InfeasibleError(f"Fixed player(s) {sorted(gone)} are not on this slate")
+    for i, d in enumerate(dkid.tolist()):   # a fixed player may fill only his slot; nobody else may take it
+        if d in fixed_at:
+            if fixed_at[d] not in slots_of[i]:
+                raise InfeasibleError(f"{pool['name'].iat[i]} can't play {fixed_at[d]} "
+                                      f"(eligible: {', '.join(slots_of[i]) or 'none'})")
+            slots_of[i] = [fixed_at[d]]
+        else:
+            slots_of[i] = [s for s in slots_of[i] if s not in fixed]
+    lock_ids = {int(d) for d in locks} | set(fixed_at)
+    excluded = {int(d) for d in excludes} - set(fixed_at)
     both = lock_ids & excluded
     if both:
         raise InfeasibleError(f"Player(s) {sorted(both)} are both locked and excluded — pick one")
