@@ -579,13 +579,27 @@ def _nba_salary_path(day: dt.date, dg) -> Path:
 _NBA_RUN = {"idle_off_day": False}     # set by the salaries step: no slate today AND none yesterday's run either
 
 
+def _nba_merge_slates(lobby_slates: list[dict], day: dt.date) -> list[dict]:
+    """Today's lobby slates plus earlier same-day entries DraftKings has since dropped (a started slate)."""
+    merged = {}
+    try:
+        for s in _nba_slates():
+            if s.get("day") == day.isoformat():
+                merged[s["draft_group_id"]] = {k: v for k, v in s.items() if k != "downloaded"}
+    except (ValueError, TypeError, AttributeError, KeyError):
+        merged = {}
+    for s in lobby_slates:
+        merged[s["draft_group_id"]] = {**s, "day": day.isoformat()}
+    return sorted(merged.values(), key=lambda s: (s["start"], s["draft_group_id"]))
+
+
 def step_nba_salaries(today, args) -> str:
     day = _nba_today(args, today)
     _NBA_RUN["idle_off_day"] = False
-    slates = nba_dk.classic_slates(nba_dk.fetch_lobby(), day)
+    slates = _nba_merge_slates(nba_dk.classic_slates(nba_dk.fetch_lobby(), day), day)
     warnings, ok = "", []
     for s in slates:
-        try:
+        try:       # by draft-group id: DraftKings still serves a started slate's CSV after dropping it from the lobby
             atomic_write_text(_nba_salary_path(day, s["draft_group_id"]), nba_dk.fetch_salary_csv(s["draft_group_id"]))
             ok.append(s)
         except Exception as e:
@@ -700,7 +714,7 @@ def step_nba_build(today, args) -> str:
                 inj_warn = inj_warn or w
             except Exception as exc:  # noqa: BLE001
                 inj_warn = inj_warn or _injury_warning(exc)
-            res["meta"].update(draft_group_id=dg, name=s["name"], start=s["start"], games=s["games"],
+            res["meta"].update(draft_group_id=dg, name=s["name"], start=s["start"], n_games=s["games"],
                                odds_remaining=odds.get("requests_remaining"), slate_date=day.isoformat())
             nbadfs.build.write_published(res, nba_config.PUBLISHED_NBA / str(dg))
             flags.append({**s, "published": True})

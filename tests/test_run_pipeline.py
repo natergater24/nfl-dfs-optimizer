@@ -1188,3 +1188,40 @@ def test_other_slate_keeps_last_good_build_when_refetch_fails(tmp_path, monkeypa
     assert "Thu slate not rebuilt" in msg and good.exists()
     listed = json.loads((tmp_path / "published" / "nfl_slates" / "slates.json").read_text())
     assert listed[0]["published"] is True
+
+
+def _lobby_ids(monkeypatch, ids):
+    lobby = json.loads((FIXD / "nba_lobby_sample.json").read_text())
+    lobby["DraftGroups"] = [g for g in lobby["DraftGroups"] if g["DraftGroupId"] in ids]
+    monkeypatch.setattr(run_pipeline.nba_dk, "fetch_lobby", lambda: lobby)
+
+
+def test_started_slate_missing_from_lobby_is_kept_and_rebuilt(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    nba = tmp_path / "published" / "nba"
+    _lobby_ids(monkeypatch, {155547, 155553})
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    fetched = []
+    text = (FIXD / "nba_salaries_sample.csv").read_text()
+    monkeypatch.setattr(run_pipeline.nba_dk, "fetch_salary_csv", lambda dg: fetched.append(dg) or text)
+    _lobby_ids(monkeypatch, {155553})                       # the early slate started: DK dropped it from the lobby
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    remembered = json.loads((tmp_path / "processed" / "nba" / "slates.json").read_text())
+    assert [s["draft_group_id"] for s in remembered] == [155547, 155553]
+    assert sorted(fetched) == [155547, 155553]
+    assert (nba / "155547" / "pool.parquet").exists()
+    pub = json.loads((nba / "slates.json").read_text())
+    assert [(s["draft_group_id"], s["published"]) for s in pub] == [(155547, True), (155553, True)]
+
+
+def test_new_day_starts_fresh(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    nba = tmp_path / "published" / "nba"
+    _lobby_ids(monkeypatch, {155547, 155553})
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    assert (nba / "155547").exists()
+    _lobby_ids(monkeypatch, set())
+    assert run_pipeline.main(["--stage", "nba", "--today", "2026-10-24"]) == 0
+    assert json.loads((tmp_path / "processed" / "nba" / "slates.json").read_text()) == []
+    assert json.loads((nba / "slates.json").read_text()) == []
+    assert not (nba / "155547").exists() and not (nba / "155553").exists()

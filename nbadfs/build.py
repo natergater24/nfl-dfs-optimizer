@@ -51,6 +51,21 @@ def with_injuries(base: pd.DataFrame, injury_info: pd.DataFrame | None = None) -
     return classify(out)
 
 
+def _games_meta(pool: pd.DataFrame, lines: pd.DataFrame) -> list[dict]:
+    """The slate's games (sorted by tip, then game) with the home-side total and spread; null when no line."""
+    by_team = lines.drop_duplicates("team").set_index("team") if len(lines) else None
+    out = []
+    for game, tip in pool.groupby("game")["tip"].min().items():
+        away, home = game.split("@")
+        total = spread = None
+        if by_team is not None and home in by_team.index:
+            t, s = by_team.at[home, "total"], by_team.at[home, "spread"]
+            total = None if pd.isna(t) else float(t)
+            spread = None if pd.isna(s) else float(s)
+        out.append({"game": game, "away": away, "home": home, "tip": str(tip), "total": total, "home_spread": spread})
+    return sorted(out, key=lambda g: (g["tip"], g["game"]))
+
+
 def build_slate(salaries_text: str, lines: pd.DataFrame, rates_last: pd.DataFrame, rates_cur: pd.DataFrame, *,
                 n_sims: int = N_SIMS, seed: int = SEED, field_size: int = FIELD_SIZE,
                 n_candidates: int = N_CANDIDATES, injury_info: pd.DataFrame | None = None) -> dict:
@@ -73,7 +88,8 @@ def build_slate(salaries_text: str, lines: pd.DataFrame, rates_last: pd.DataFram
         backups = pd.DataFrame(columns=["contest_key", *BACKUP_COLUMNS])
     meta = {"n_sims": int(n_sims), "seed": int(seed), "stats_match_rate": float(match_rate),
             "sims_fingerprint": sims_fingerprint(sims),
-            "built_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+            "built_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "games": _games_meta(pool, lines)}
     return {"pool": pool, "sims": sims, "lineups": lineups, "swaps": swaps, "injury_backups": backups,
             "field": field, "meta": meta}
 
