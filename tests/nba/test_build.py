@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from nbadfs import build as B
+from nbadfs import dk as nba_dk
 from nbadfs import vegas
 from nbadfs.config import NBA_CONTEST_TYPES
 from nbadfs.simulate import simulate
@@ -123,8 +124,10 @@ def test_build_slate_survives_backup_failure(monkeypatch, caplog):
 
 def test_build_meta_games():
     text, lines, ra, rb = _inputs()
-    pool = __import__("nbadfs.dk", fromlist=["x"]).parse_salaries(text)
-    lines = lines[lines.team != "ORL"].copy()                      # ORL@... lacks a line only if ORL is home; drop one team's rows
+    pool = nba_dk.parse_salaries(text)
+    # Drop ORL's odds row: a game has a line only through its home team's row, so the game ORL hosts loses
+    # its total/spread while the other games keep theirs (the fixture therefore has lined and unlined games).
+    lines = lines[lines.team != "ORL"].copy()
     res = B.build_slate(text, lines, ra, rb, n_sims=200, seed=7, field_size=50, n_candidates=2)
     games = res["meta"]["games"]
     expect = sorted({(g, t) for g, t in zip(pool.game, pool.tip)}, key=lambda x: (x[1], x[0]))

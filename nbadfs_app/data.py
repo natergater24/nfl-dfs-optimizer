@@ -60,7 +60,7 @@ def _naive_tip(iso) -> dt.datetime | None:
 
 
 def _meta_games(meta: dict) -> list[dict]:
-    games = (meta or {}).get("games")
+    games = meta.get("games") if isinstance(meta, dict) else None
     return games if isinstance(games, list) else []          # builds before the games list stored an int
 
 
@@ -161,7 +161,7 @@ def stale_warning(meta: dict, now_et: dt.datetime) -> str | None:
 
 def slate_label(s: dict) -> str:
     start = to_eastern(s.get("start"))
-    when = f"{start.hour % 12 or 12}:{start:%M} {'AM' if start.hour < 12 else 'PM'} ET" if start else "time TBD"
+    when = f"{_clock(start)} ET" if start else "time TBD"
     return f"{s.get('name', 'Slate')} · {when} · {s.get('games', '?')} games"
 
 

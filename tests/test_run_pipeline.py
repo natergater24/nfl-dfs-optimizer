@@ -1201,6 +1201,10 @@ def test_started_slate_missing_from_lobby_is_kept_and_rebuilt(nba_env, monkeypat
     nba = tmp_path / "published" / "nba"
     _lobby_ids(monkeypatch, {155547, 155553})
     assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    meta_path = nba / "155547" / "build_meta.json"
+    meta = json.loads(meta_path.read_text())
+    meta["built_at_utc"] = "2000-01-01T00:00:00+00:00"          # sentinel: a rebuild must overwrite it
+    meta_path.write_text(json.dumps(meta))
     fetched = []
     text = (FIXD / "nba_salaries_sample.csv").read_text()
     monkeypatch.setattr(run_pipeline.nba_dk, "fetch_salary_csv", lambda dg: fetched.append(dg) or text)
@@ -1210,8 +1214,30 @@ def test_started_slate_missing_from_lobby_is_kept_and_rebuilt(nba_env, monkeypat
     assert [s["draft_group_id"] for s in remembered] == [155547, 155553]
     assert sorted(fetched) == [155547, 155553]
     assert (nba / "155547" / "pool.parquet").exists()
+    assert json.loads(meta_path.read_text())["built_at_utc"] != "2000-01-01T00:00:00+00:00"   # rebuilt
     pub = json.loads((nba / "slates.json").read_text())
     assert [(s["draft_group_id"], s["published"]) for s in pub] == [(155547, True), (155553, True)]
+
+
+def test_remembered_slate_whose_salary_download_fails_keeps_its_build(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    nba = tmp_path / "published" / "nba"
+    _lobby_ids(monkeypatch, {155547, 155553})
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    before = (nba / "155547" / "build_meta.json").read_text()
+    real = run_pipeline.nba_dk.fetch_salary_csv
+
+    def flaky(dg):
+        if dg == 155547:
+            raise RuntimeError("blocked")
+        return real(dg)
+    monkeypatch.setattr(run_pipeline.nba_dk, "fetch_salary_csv", flaky)
+    _lobby_ids(monkeypatch, {155553})                       # 155547 is remembered, no longer in the lobby
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    pub = json.loads((nba / "slates.json").read_text())
+    assert [(s["draft_group_id"], s["published"]) for s in pub] == [(155547, True), (155553, True)]
+    assert (nba / "155547" / "pool.parquet").exists()
+    assert (nba / "155547" / "build_meta.json").read_text() == before
 
 
 def test_new_day_starts_fresh(nba_env, monkeypatch):
