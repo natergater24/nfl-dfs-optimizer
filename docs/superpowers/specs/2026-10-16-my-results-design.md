@@ -100,3 +100,6 @@ Deviations from the design above, as built on branch `my-results`:
 - Entry-history CSV import shipped 2026-10-23 (see claude-context.txt). Deferred: DST actual points from nflverse (open item 3).
 - Parked: **➕ Add entry by hand** has no lineup picker yet; there is no lock between app edits and a pipeline run
   writing `entries.parquet` at the same moment.
+
+
+> **Update 2026-12-08:** Standings and entry-history downloads are imported automatically and moved out of Downloads into `data/raw/standings/` and `data/raw/entry_history/` (by design). The real-file check is done and the sidebar guide is final. NBA My Results is still not built (phase 3).

@@ -201,3 +201,37 @@ Constants: Q_PLAY_PROB 0.85, NEWS_MAX_AGE_H 72 (config.py), NEWS_DELAY_S 0.2 (pa
 MAX_NEWS_FAILURES 3 (consecutive ESPN failures before giving up for the run; in injuries.py).
 Known limits: ESPN feed is unofficial and may change or fail; first live check had ~3 of 55 Q players without news.
 Step 2 (live NFL refresh + NBA stage, phone pages) and Step 3 (spot-checks vs DraftKings, keyword misses) still to do.
+
+=== 2026-12-08: docs audit, multi-slate NFL, two-player injury backups ===
+Docs brought up to date against the code (USER_MANUAL, README, specs, plans). Current state:
+- Main slate: dk_salaries.find_main_slate takes the earliest Sunday 1:00 PM ET Classic group, preferring the plain
+  (no ContestStartTimeSuffix) one, then Featured, then most games (before 2026-11-17 it took the most games, which
+  picked "(Sun-Mon)"). other_slates() lists every other Classic group starting within 7 days.
+- Stages: tuesday [salaries, stats, publish]; thursday [salaries_if_stale, stats_if_missing, vegas, build, publish,
+  other_slates, publish]; sunday [salaries, stats_if_missing, vegas, build, publish, other_slates, publish];
+  sunday_late [salaries, vegas_if_stale, build, publish, other_slates, publish]; refresh [salaries, stats_if_missing,
+  vegas_if_stale, build, publish, other_slates, publish]; results [results, publish]; build [build];
+  nba [nba_salaries, nba_vegas_if_stale, nba_stats_if_missing, nba_build, publish].
+- Other slates: run_pipeline.step_other_slates builds into data/published/nfl_slates/<draft_group_id>/ + slates.json
+  (N_SIMS_OTHER 5,000, N_CANDIDATES_OTHER 40, N_SIMS_PUBLISHED_OTHER 2,000; main uses 10,000 / 150 / 5,000). Never fails
+  the run (WARNING note); slates no longer listed are pruned. nfl_page.py has a "Slate" radio (default Sunday main);
+  nfldfs_app/actions.STAGE_TIMEOUT = 3600 s for the app's Refresh button.
+- "What refreshed": ui.refresh_status/refresh_items show a checklist (checkmark / skipped / warning / failed per step plus
+  phone app) under "Last refreshed" on both pages; replaced the long per-step warning banners. A failed run still gets a red banner.
+- Injury backups (lineups.injury_backups): best healthy 1:1 first; a two-player rework (him + one other spot, spends the
+  leftover salary) is also shown when it beats the 1:1 by REWORK_MIN_GAIN (0.005 = 0.5 pp), or alone when no 1:1 fits.
+  Each has Apply into My Lineup. Alternates (#2, #3) also get Injury watch.
+- Injury news: ESPN roster fallback fills missing espn_id; INJURY_TIME_BUDGET_S = 120 per run; MAX_NEWS_FAILURES 3.
+  "injury news unavailable (ConnectionError)" usually = Mac asleep (battery, lid closed) during a scheduled run.
+- Entry-history and standings downloads are imported automatically and MOVED out of Downloads into
+  data/raw/entry_history/ and data/raw/standings/ (skipped ones into .../skipped) - by design.
+- NBA: phase 1 live; LaunchAgents nba_afternoon (14:00) and nba_evening (18:30) installed. Phase 2 (graying started
+  games, refresh warning, late swap) is planned in docs/superpowers/plans/2026-10-25-nba-phase2.md but NOT built;
+  phase 3 (NBA My Results) not built.
+- Desktop launcher ~/Desktop/Launch_NFL_DFS.command (scripts/make_desktop_launcher.sh) runs launch.sh: local app at
+  http://localhost:8502.
+- Sleep: scripts/run_stage.sh runs caffeinate -dimsu for the run (works on battery); a closed lid on battery still sleeps.
+  pmset wake is 08:55 Tue/Thu/Sun only; NBA runs (14:00, 18:30) have no wake, so the Mac must already be awake.
+- Hosted app: after code changes Streamlit Cloud may need Manage app -> Reboot app (stale modules).
+- Earlier OUTSTANDING items now done: schedule install, pmset, launcher, GitHub push, Streamlit deploy, injury live check,
+  My Results real-file check. Still open: Showdown, red-zone shares, Sleeper blend, NBA phases 2 and 3.

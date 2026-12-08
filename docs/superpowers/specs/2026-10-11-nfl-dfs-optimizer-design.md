@@ -275,3 +275,6 @@ Python: system Python 3.14 at the full path (same convention as MLB). Key deps: 
 5. `nflreadpy` availability on Python 3.14 (fallback `nfl_data_py`).
 6. PuLP/CBC on Python 3.14 macOS (fallback `highspy`).
 7. RotoGuru historical salary availability for backtest.
+
+
+> **Update 2026-12-08:** The main slate is now DraftKings' plain (no-suffix) Sunday 1:00 PM slate, preferred over "(Sun-Mon)" and "(Early Only)" variants. Every refresh also builds the week's other Classic slates into `data/published/nfl_slates/<draft_group_id>/` (5,000 sims, 40 candidates), chosen with a "Slate" picker on the NFL page. A "What refreshed" checklist replaced the long warning banners. Showdown and other styles are still unsupported. See `claude-context.txt`.

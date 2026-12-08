@@ -19,16 +19,22 @@ Run these in Terminal, in the NFL_DFS folder:
 | When | What your Mac does |
 |---|---|
 | Tuesday 9:00 AM | Downloads this week's DraftKings salaries and last week's NFL stats, fills in last week's actual points, publishes to your phone |
-| Thursday 9:00 AM | Gets Vegas lines, builds every contest type's lineups, publishes to your phone |
-| Sunday 9:00 AM | Re-checks injuries and lines, rebuilds, publishes |
-| Sunday 11:45 AM | Re-checks injuries after inactives are announced, rebuilds, publishes |
+| Thursday 9:00 AM | Gets Vegas lines, builds every contest type's lineups for the main slate, then the week's other slates, publishes to your phone |
+| Sunday 9:00 AM | Re-checks injuries and lines, rebuilds (main slate, then the other slates), publishes |
+| Sunday 11:45 AM | Re-checks injuries after inactives are announced, rebuilds (main slate, then the other slates), publishes |
+| Every NBA day, 2:00 PM and 6:30 PM ET | Builds the NBA slates and publishes (see 🏀 NBA below) |
 | Whenever a results file lands in Downloads | Imports it and updates the report card |
 
-Your Mac must be plugged in. It wakes itself 5 minutes before each run.
+Your Mac should be plugged in. It wakes itself 5 minutes before each NFL run (not before the NBA runs, so keep it
+awake then).
 
 ## Your 2 minutes on Sunday
-1. Open the app — on your phone (https://nfl-dfs-optimizer.streamlit.app/) or on the Mac (double-click **Launch_NFL_DFS** on the Desktop).
+1. Open the app — on your phone (https://nfl-dfs-optimizer.streamlit.app/) or on the Mac (double-click **Launch_NFL_DFS** on the Desktop; it starts or restarts the app at http://localhost:8502).
 2. In the DraftKings app choose **Classic** and the **Sunday 1:00 PM main slate**, then pick the matching **Classic contest type** in this app (top of the page). Showdown Captain Mode, Tiers, Pick6 and other game styles aren't supported yet.
+   The app's main slate is DraftKings' plain Sunday 1:00 PM slate, not the "(Sun-Mon)" or "(Early Only)" versions.
+   Playing a different Classic slate (Thanksgiving, Sun-Mon, Early Only, Primetime…)? Use the **Slate** picker at the
+   top of the NFL page; it appears when other slates exist this week and opens on the Sunday main slate. Other
+   slates are built lighter (fewer simulations and candidate lineups), so treat them as a bit rougher.
 3. Use the ⭐ **Recommended** lineup, or build your own in 🛠 **My Lineup**.
 4. Click **Download** and upload that CSV on DraftKings (Lineups → Upload Lineups).
 
@@ -65,7 +71,8 @@ later rebuild changed the lineup. If the app saw that contest in the DraftKings 
 name fill in too. If it can't tell the contest type, the entry shows **Type not set**.
 
 **Fees and winnings.** Download your **entry history** from DraftKings (`draftkings-contest-entry-history.csv`, from
-the same My Contests page's history view). It imports by itself from Downloads, in either order with the standings,
+the same My Contests page's history view). It imports by itself from Downloads (the file is then moved out of
+Downloads into `data/raw/entry_history/`, as are standings files into `data/raw/standings/`), in either order with the standings,
 and fills in fee, winnings, place and points for every NFL Classic entry. DraftKings' numbers replace anything you
 typed for fee and winnings.
 
@@ -91,7 +98,7 @@ the previous September.
 Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA page works like the NFL one.
 - **Automatic builds:** every NBA day at **2:00 PM** and **6:30 PM ET** your Mac pulls DraftKings salaries,
   injuries and Vegas lines, builds the lineups, and publishes them to your phone. On days with no NBA slate
-  nothing runs. Keep the Mac plugged in with the lid open at those times. These times follow the Mac's clock,
+  nothing runs. Keep the Mac plugged in, or at least with the lid open, at those times. These times follow the Mac's clock,
   so set the Mac to Eastern time.
 - **Slate picker:** the page opens on the next slate that hasn't started. Choose Main, Night or Late Night.
 - **⭐ Recommended:** the best lineup for the slate, with swap suggestions. ▲ means the swap scores better,
@@ -102,7 +109,8 @@ Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA p
 - **Injuries:** players listed Out are left out. Questionable / Game-Time Decision players are flagged. If you
   lock a player who is Out, your lock wins and the page shows a ⚠.
 - **Late news:** on the Mac, click **⟳ Refresh NBA now**.
-- NBA results tracking comes in a later phase.
+- **Not built yet:** graying out games that already started, a warning when lineups predate a tip-off, and a late
+  swap (planned as phase 2), and NBA results tracking (phase 3).
 
 ## 🩹 Injuries
 Works the same on the 🏈 NFL and 🏀 NBA pages.
@@ -116,34 +124,42 @@ Works the same on the 🏈 NFL and 🏀 NBA pages.
   won't play.
 - **Questionable players** count at 85% of their usual projection and sit out in 15% of the simulations, so
   the app uses one only when he is clearly better value than the healthy options.
-- **🩹 Injury watch** (box on the page): each tagged player in the recommended lineup with the latest news, how
-  old it is, a **Full story** link, and a backup line, "If X sits: ...". Click **Apply** and the backup is
-  copied into your **🛠 My Lineup**.
+- **🩹 Injury watch** (box on the page): each tagged player in the recommended lineup (and in the alternates #2 and #3)
+  with the latest news, how old it is, a **Full story** link, and a backup line, "If X sits: ...". The best
+  healthy like-for-like swap is shown first. If a **two-player rework** that spends the leftover salary beats it by
+  at least 0.5 percentage points, it is shown under it ("Or, using the extra salary: ..."); if no single swap fits,
+  the rework is shown alone. Each has an **Apply** button that copies it into your **🛠 My Lineup**.
 - **Hover a player name** under a recommended lineup to see the latest news. On the phone there is no hover, so
   use the Injury watch box.
 - **Your own picks:** if you choose (or lock) an injured player, he stays in your lineup with a **⚠** and a
   suggested backup. The app never removes him for you.
 - **Filter:** tick **Injured / questionable only** in the player pool to see just those players.
 - **When it updates:** on every scheduled build and every **Refresh** (Mac button or phone "Get latest").
-  News the app can't fetch just shows no news line; the tag from DraftKings still applies.
+  News the app can't fetch just shows no news line; the tag from DraftKings still applies. A run spends at most
+  about 2 minutes on news. "Injury news unavailable (ConnectionError)" in **What refreshed** usually means the Mac
+  was asleep (on battery with the lid closed) during a scheduled run; click Refresh once it's awake.
 
 ## If a scheduled run was missed
-- **Best setup on run mornings (Tue/Thu/Sun):** Mac plugged in, or at least with the lid open. Each run keeps the
-  Mac awake while it works, even on battery, but a closed lid on battery forces sleep and the run crawls along in
+- **Best setup on run mornings (Tue/Thu/Sun):** Mac plugged in, or at least with the lid open. Each scheduled run keeps the
+  Mac awake while it works (even on battery), but a closed lid on battery forces sleep and the run crawls along in
   short bursts (in October a 2-minute build took 3½ hours that way).
 - **Mac asleep:** the missed run happens as soon as it wakes.
 - **Mac off or logged out:** the run doesn't happen.
 - Each later run catches up: Thursday covers a missed Tuesday, Sunday 9:00 covers a missed Thursday, and
   Sunday 11:45 covers a missed 9:00.
-- **How to notice:** look at the header. **Last refreshed** shows when the lineups were last built; its color is
+- **How to notice:** look at the header. Under **Last refreshed** a short **What refreshed** list shows each step
+  (✅ refreshed, ⏭ already current, ⚠️ partly refreshed, ❌ failed) and whether the phone app was updated; it opens by itself when
+  something didn't refresh. **Last refreshed** shows when the lineups were last built; its color is
   green under 1 hour old, orange under 1 day, red older. **Next automatic refresh** shows when the next run is due.
 - **What to do on the Mac:** open the app (double-click **Launch_NFL_DFS** on the Desktop) and click
-  **⟳ Refresh data now**. Or in Terminal, in the NFL_DFS folder: `./py run_pipeline.py --stage sunday`
+  **⟳ Refresh data now** (it also rebuilds the other slates, so it can take several minutes; it waits up to an hour). Or in Terminal, in the NFL_DFS folder: `./py run_pipeline.py --stage sunday`
 - **On the phone:** **🔄 Get latest** only loads what the Mac has already published. If the time is still old,
   check injuries yourself before entering.
 
 ## If something goes wrong
 - **A red banner at the top** says which step failed and what to do. Most fix themselves on the next run.
+  The **What refreshed** list under **Last refreshed** shows which parts did and didn't update.
+- **The phone app looks out of date after a code change:** in Streamlit Cloud choose **Manage app → Reboot app**.
 - **"DraftKings returned something other than the salary CSV"**: on draftkings.com open any main-slate
   contest, click **Export to CSV**, then in the Mac app's sidebar use **Upload DKSalaries.csv**.
 - **"The Odds API request failed"**: the monthly free limit may be used up (shared with the MLB app). The app
@@ -156,7 +172,7 @@ Works the same on the 🏈 NFL and 🏀 NBA pages.
 - **The phone copy didn't update**: check `logs/pipeline.log` on the Mac for the `publish` line.
 
 ## Useful commands (Terminal, in the NFL_DFS folder)
-- Run a stage now: `./py run_pipeline.py --stage thursday` (or tuesday, sunday, refresh, results, build)
-- Start the Mac app: `bash launch.sh`
+- Run a stage now: `./py run_pipeline.py --stage thursday` (or tuesday, sunday, sunday_late, refresh, results, build, nba)
+- Start the Mac app: `bash launch.sh` (or the Desktop launcher; re-create it with `bash scripts/make_desktop_launcher.sh`)
 - Turn the schedule off / on: `bash scripts/uninstall_schedule.sh` / `bash scripts/install_schedule.sh`
 - Logs: `tail -50 logs/pipeline.log`, `tail -50 logs/launchagent.log`, `tail -50 logs/streamlit.log`

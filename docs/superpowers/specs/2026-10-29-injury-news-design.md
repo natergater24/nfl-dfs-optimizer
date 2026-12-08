@@ -109,3 +109,6 @@ recommendation path (lineups, alternates, swaps, backups), the keyword lean read
 backup selection (1:1, two-player fallback, none possible message), source failures (Sleeper/ESPN down → tags
 still shown, build succeeds). App tests on both pages, hosted and local. A browser check with real data on an NFL
 Sunday morning and an NBA evening.
+
+
+> **Update 2026-12-08:** Shipped. Backups now show the best healthy 1:1 first, plus a two-player rework that spends the leftover salary when it beats the 1:1 by at least 0.5 percentage points (`REWORK_MIN_GAIN`), or alone when no 1:1 fits; each has Apply into My Lineup. Alternates (#2, #3) also get Injury watch. News fetching adds an ESPN roster fallback for missing ids and a 120-second per-run budget (`INJURY_TIME_BUDGET_S`); "injury news unavailable (ConnectionError)" usually means the Mac was asleep during a scheduled run.

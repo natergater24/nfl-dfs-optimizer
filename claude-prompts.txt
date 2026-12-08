@@ -71,3 +71,15 @@ Request (approved by Nathan in chat)
   Apply into My Lineup; hover news; injured-only filter.
 - Built on branch injury from docs/superpowers/specs/2026-10-29-injury-news-design.md; docs in USER_MANUAL, README,
   claude-context. Live check and merge still to do.
+
+SESSION LOG - 2026-12-08 (docs audit)
+
+Request (approved by Nathan in chat)
+- Audit all docs against the current code and fix anything stale; no behavior changes.
+- Current state recorded: plain Sunday 1:00 PM main slate preferred; every NFL refresh also builds the week's other
+  Classic slates (Slate picker on the NFL page; lighter builds); "What refreshed" checklist on both pages; injury
+  backups show the best 1:1 plus a two-player rework (>= 0.5 pp better), with Apply; injury news has a 120 s budget and
+  ESPN roster fallback; entry-history and standings downloads are moved out of Downloads by design; NBA phase 1 live
+  (2:00 and 6:30 PM ET), phases 2 and 3 not built; Desktop launcher at localhost:8502; scheduled runs keep the Mac
+  awake with caffeinate -dimsu but a closed lid on battery still sleeps; reboot the hosted app after code changes.
+  Details in claude-context.txt (2026-12-08 section).

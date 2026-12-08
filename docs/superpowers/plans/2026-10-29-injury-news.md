@@ -99,3 +99,5 @@
 - [ ] **Step 1:** USER_MANUAL section "🩹 Injuries" (chips, leans, what's never recommended, backups and Apply, when news updates); README line; claude-context dated section (sources, rules, published files, constants). Commit.
 - [ ] **Step 2:** Merge, push, run a real NFL refresh and NBA stage on the Mac, check both phone pages (reboot if stale modules).
 - [ ] **Step 3:** Next NFL Sunday 9:00/11:45 and an NBA evening: spot-check tags vs DraftKings and a few lean readings; note keyword misses.
+
+> **Update 2026-12-08:** Built and live on both pages; the later steps above were done in follow-up sessions (two-player backups, ESPN roster fallback, 120 s budget).
