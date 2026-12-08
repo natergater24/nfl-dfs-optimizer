@@ -159,6 +159,24 @@ def stale_warning(meta: dict, now_et: dt.datetime) -> str | None:
     return STALE_WARNING.format(away=g.get("away", "?"), home=g.get("home", "?"), tip=_clock(tip))
 
 
+def rebuilt_after_tip(meta: dict, now_et: dt.datetime) -> str | None:
+    """"AWAY @ HOME" of the slate's first started game when this build was made after it tipped (so the shown
+    recommendation may not be the lineup Nathan entered earlier), else None."""
+    built = to_eastern((meta or {}).get("built_at_utc"))
+    if built is None:
+        return None
+    built, now = built.replace(tzinfo=None), _naive_et(now_et)
+    started = [(t, g) for g in _meta_games(meta) if (t := _naive_tip(g.get("tip"))) is not None and t <= now]
+    if not started:
+        return None
+    tip, g = min(started, key=lambda h: h[0])
+    return f"{g.get('away', '?')} @ {g.get('home', '?')}" if tip < built else None
+
+
+REBUILT_WARNING = ("This slate was rebuilt after {game} tipped, so this recommendation may not be the lineup you "
+                   "entered. Send your real entry to 🛠 My Lineup and re-pick there.")
+
+
 def slate_label(s: dict) -> str:
     start = to_eastern(s.get("start"))
     when = f"{_clock(start)} ET" if start else "time TBD"

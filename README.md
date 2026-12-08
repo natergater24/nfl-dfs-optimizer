@@ -40,7 +40,7 @@ belong to the prior season). Unknown contest types show "Type not set". Spec:
 The 🏀 NBA page builds DraftKings Classic NBA lineups for each slate (Main / Night / Late Night): player pool,
 Recommended lineup with swaps, My Lineup builder and Tweak & Rebuild. It runs automatically at 2:00 PM and
 6:30 PM ET on NBA days: `./py run_pipeline.py --stage nba`. Spec: `docs/superpowers/specs/2026-10-23-nba-optimizer-design.md`.
-Phase 2 (games list with started games grayed, refresh warning, "Re-pick open games" late swap; plan `docs/superpowers/plans/2026-10-25-nba-phase2.md`) is built on branch nba-phase2, live-night check pending. Phase 3 (NBA results tracking) is not built. The 2:00 PM and 6:30 PM runs are the `nba_afternoon` / `nba_evening` LaunchAgents (installed).
+Phase 2 (games list with started games grayed, refresh warning, "Re-pick open games" late swap; plan `docs/superpowers/plans/2026-10-25-nba-phase2.md`) was added on 2026-12-08. Phase 3 (NBA results tracking) is not built. The 2:00 PM and 6:30 PM runs are the `nba_afternoon` / `nba_evening` LaunchAgents (installed).
 
 Injuries (NFL and NBA): DraftKings tags plus Sleeper/ESPN news, a game-level "leans in / leans out" reading,
 questionable players at 85% (with 15% sit-out sims), never-recommend rules, an Injury watch box with backups (best 1:1 first, plus a two-player rework when it is at least 0.5 points better),

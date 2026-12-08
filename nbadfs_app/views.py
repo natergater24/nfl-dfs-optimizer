@@ -297,6 +297,15 @@ def _stored_repick(sd: data.SlateData, store: str) -> dict | None:
     return rp
 
 
+def _rebuilt_warning(sd: data.SlateData, now) -> None:
+    """Warn when the build was made after the slate's first tip: the shown recommendation may not be his entry."""
+    if not started_ids(sd, now):
+        return
+    game = data.rebuilt_after_tip(sd.meta, now)
+    if game:
+        st.warning(data.REBUILT_WARNING.format(game=game))
+
+
 def _repick_button(sd: data.SlateData, key: str, base, now, btn_key: str) -> dict | None:
     """The 🔄 Re-pick button (only once a game has tipped); disabled with the all-started note when nothing can
     change. Returns the re-pick to save (dict) when clicked and it worked."""
@@ -313,7 +322,7 @@ def _repick_button(sd: data.SlateData, key: str, base, now, btn_key: str) -> dic
         with st.spinner("Re-picking the open spots…"):
             res = repick(sd, key, base, now)
     except InfeasibleError as e:
-        st.error(str(e))
+        st.error(str(e).replace("$", "\\$"))
         return None
     return {"ids": [int(i) for i in res.ids], "metric": float(res.metric), "kept": [int(i) for i in res.kept],
             "message": res.message, "before": [int(i) for i in base], "built": str(sd.meta.get("built_at_utc", ""))}
@@ -533,6 +542,7 @@ def _recommended(sd: data.SlateData, key: str, now=None) -> None:
     if rp is not None and _repick_note(sd, rp, f"nba_repick_back_{key}"):
         st.session_state.pop(store, None)
         st.rerun()
+    _rebuilt_warning(sd, now)
     new = _repick_button(sd, key, ids, now, f"nba_repick_btn_{key}")
     if new is not None:
         new["before"] = rp["before"] if rp is not None else new["before"]     # In/Out and Back: vs the original
@@ -672,6 +682,8 @@ def _tweak(sd: data.SlateData, key: str, label: str, now=None) -> None:
     if started:
         st.caption("⏱ = game started. Those players can only be locked in; the rebuild keeps the started players "
                    "of the lineup on screen in their slots and re-picks the rest.")
+        if not st.session_state.get("nba_my_sent"):
+            _rebuilt_warning(sd, now)
     pool = sd.pool.sort_values("salary", ascending=False, kind="stable")
     # options are dk_ids (labels via format_func) so a selection survives its label gaining ⏱ at tip-off
     name_of = {int(r["dk_id"]): player_label(r, started=started) for _, r in pool.iterrows()}
@@ -690,7 +702,7 @@ def _tweak(sd: data.SlateData, key: str, label: str, now=None) -> None:
                 ids, metric, warns = rebuild(sd, key, locks, excl, now=now, base=base)
             st.session_state.nba_rebuilt = {"dg": sd.dg, "key": key, "ids": ids, "metric": metric, "warnings": warns}
         except InfeasibleError as e:
-            st.error(str(e))
+            st.error(str(e).replace("$", "\\$"))
     rb = st.session_state.get("nba_rebuilt")
     if rb and (rb.get("dg") != sd.dg or any(int(i) not in sd.row_of for i in rb["ids"])):
         st.session_state.pop("nba_rebuilt", None)

@@ -914,3 +914,80 @@ def test_exclude_of_player_who_tips_drops_quietly(monkeypatch, nba_late):
     at.run()
     assert not at.exception
     assert who not in at.multiselect(key="nba_excludes").value         # started players can't be excluded
+
+
+# ── final-review fixes ──────────────────────────────────────────────────────────────────────────────────
+
+REBUILT = "This slate was rebuilt after"
+
+
+def test_rebuilt_after_tip_helper():
+    from nbadfs_app import data
+    games = _games(("ORL", "MIA", "19:00", 224.5, -1.5), ("DEN", "LAL", "21:30", None, None))
+    after = {"built_at_utc": "2026-10-25T23:30:00+00:00", "games": games}       # 7:30 PM ET
+    assert data.rebuilt_after_tip(after, _n(20)) == "ORL @ MIA"
+    assert data.rebuilt_after_tip(after, _n(22)) == "ORL @ MIA"                   # the first started game
+    before = {**after, "built_at_utc": "2026-10-25T22:30:00+00:00"}              # 6:30 PM ET
+    assert data.rebuilt_after_tip(before, _n(20)) is None
+    assert data.rebuilt_after_tip(after, _n(18)) is None                          # nothing started yet
+    assert data.rebuilt_after_tip({"games": games}, _n(20)) is None               # no build time
+    assert data.rebuilt_after_tip({"built_at_utc": "2026-10-25T23:30:00+00:00", "games": 3}, _n(20)) is None
+
+
+def _rebuilt_pub(src, tmp_path, built_utc):
+    import shutil
+    pub = tmp_path / "rebuilt"
+    shutil.copytree(src, pub)
+    for s in SLATES[:2]:
+        p = pub / "nba" / str(s["draft_group_id"]) / "build_meta.json"
+        meta = json.loads(p.read_text())
+        meta["built_at_utc"] = built_utc
+        p.write_text(json.dumps(meta))
+    return pub
+
+
+def _rebuilt_warnings(at):
+    return [w.value for w in at.warning if REBUILT in w.value]
+
+
+def test_rebuilt_after_tip_warning_shown(monkeypatch, nba_late, tmp_path):
+    pub = _rebuilt_pub(nba_late, tmp_path, "2026-10-23T23:15:00+00:00")       # 7:15 PM ET, after the 7:00 tips
+    at = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 19, 30))
+    assert not at.exception
+    warns = _rebuilt_warnings(at)
+    assert len(warns) == 2                                                  # ⭐ Recommended and 🔁 Tweak & Rebuild
+    assert "ATL @ CHA tipped" in warns[0] and "🛠 My Lineup" in warns[0]
+    at.button(key="nba_builder_load").click().run()                         # he sent his lineup: Tweak uses it
+    assert len(_rebuilt_warnings(at)) == 1
+
+
+def test_rebuilt_before_tip_no_warning(monkeypatch, nba_late, tmp_path):
+    pub = _rebuilt_pub(nba_late, tmp_path, "2026-10-23T22:30:00+00:00")       # 6:30 PM ET
+    at = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 19, 30))
+    assert not at.exception and _rebuilt_warnings(at) == []
+
+
+def test_infeasible_error_dollars_escaped(monkeypatch, nba_late):
+    from nbadfs import late_swap
+    from nbadfs.optimizer import InfeasibleError
+    from nbadfs_app import views
+    monkeypatch.setattr(views, "REBUILD_CANDIDATES", 3)
+
+    def boom(*a, **k):
+        raise InfeasibleError("Can't re-pick: they use $38,000 of the cap, leaving $12,000 for 3 open spot(s).")
+    monkeypatch.setattr(late_swap, "repick", boom)
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    errs = [e.value for e in at.error if "Can't re-pick" in e.value]
+    assert errs and all("\\$38,000" in e and "\\$12,000" in e for e in errs)
+    at.multiselect(key="nba_excludes").set_value([_first_exclude(at)]).run()    # 🔁 Rebuild hits it too
+    at.button(key="nba_rebuild").click().run()
+    errs = [e.value for e in at.error if "Can't re-pick" in e.value]
+    assert errs and all("\\$38,000" in e for e in errs)
+
+
+def _first_exclude(at):
+    from nbadfs_app import data
+    sd = data.load_slate(data.published_dir(), at.session_state["nba_dg"])
+    started = _started(sd.pool, dt.datetime(2026, 10, 23, 19, 30))
+    return int(sd.pool[sd.pool.playable.astype(bool) & ~sd.pool.dk_id.isin(started)].dk_id.iloc[0])

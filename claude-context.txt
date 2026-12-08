@@ -246,6 +246,10 @@ Docs brought up to date against the code (USER_MANUAL, README, specs, plans). Cu
   retries with min_salary=0 and the page says so. Never suggests Doubtful/Out/IR; locked started players allowed.
 - Engine: solve_lineup(fixed=) pins players to slots; injury_backups(fixed=, exclude=) so backups skip started players.
 - nbadfs_app/data.py: now_et() (env NBA_NOW_ET overrides, for testing), default_slate(slates, now, tips=),
-  slate_tips, games_table, stale_warning, slate_label (uses _clock), _meta_games (returns [] for non-dict meta).
-- Session keys: nba_repick_{dg}_{key} (the re-picked lineup per slate and tab), nba_my_sent (lineup sent to My Lineup).
+  slate_tips, games_table, stale_warning, rebuilt_after_tip(meta, now) -> "AWAY @ HOME" of the first started game
+  when the build is newer than that tip (page warns on Recommended, and on Tweak & Rebuild unless nba_my_sent),
+  slate_label (uses _clock), _meta_games (returns [] for non-dict meta).
+- Session keys: nba_repick_{dg}_{key} (the re-picked Recommended lineup per slate and contest),
+  nba_repick_{dg}_{key}_mine (a My Lineup re-pick; "before" = his lineup, restored by Back), nba_my_sent (set
+  whenever a lineup is put into My Lineup; cleared on slate change).
 - Status: Tasks 1-4 built and reviewed; live-night check (plan Task 5) pending.

@@ -107,7 +107,9 @@ Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA p
 - **Games list:** each slate shows its games as tip time · matchup · total · spread. Games that have already started
   are grayed out.
 - **Refresh warning:** if a game tipped off after the lineups were built, you see "⚠ Built before X tipped off"
-  with the tip time. Click **⟳ Refresh NBA now** (on the Mac) for the latest news.
+  with the tip time. For the latest news click **⟳ Refresh NBA now** on the Mac, or **🔄 Get latest** on your phone.
+  After the 6:30 PM build the warning comes back each time a later game tips. If no news has changed, you can
+  ignore it.
 - **⭐ Recommended:** the best lineup for the slate, with swap suggestions. ▲ means the swap scores better,
   ▼ means it scores worse. Click **Download** to get the CSV for DraftKings.
 - **🛠 My Lineup:** build your own. Slots are PG, SG, SF, PF, C, **G** (a PG or SG), **F** (an SF or PF) and
@@ -117,7 +119,12 @@ Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA p
   lock a player who is Out, your lock wins and the page shows a ⚠.
 - **Late news:** on the Mac, click **⟳ Refresh NBA now**.
 - **🔄 Re-pick open games** (late swap): once some games on the slate have started, a button appears on
-  ⭐ Recommended, 🛠 My Lineup and 🔁 Tweak & Rebuild. It rebuilds the lineup around what already happened.
+  ⭐ Recommended and 🛠 My Lineup. It rebuilds the lineup around what already happened. On 🔁 Tweak & Rebuild
+  there is no extra button. After a tip, **🔁 Rebuild** keeps the players whose games have started in their slots
+  and re-picks only the rest. It works from your 🛠 My Lineup if you sent a lineup there, and otherwise from the
+  recommendation on screen.
+  - If the slate was rebuilt after its first game tipped, you see "This slate was rebuilt after X tipped…". The
+    recommendation may then not be the lineup you entered. Put your real entry in 🛠 My Lineup and re-pick there.
   - Players in games that have started stay in their slots and are marked **⏱**. Only spots whose game hasn't
     tipped can change.
   - Players who are Doubtful, Out or on IR are never suggested.
