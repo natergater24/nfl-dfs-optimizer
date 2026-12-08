@@ -515,10 +515,12 @@ def watch_blurb(r, now: dt.datetime | None = None) -> str:
     return text
 
 
-def injury_watch(pool: pd.DataFrame, ids, backups, key_prefix: str, on_apply, now: dt.datetime | None = None) -> None:
+def injury_watch(pool: pd.DataFrame, ids, backups, key_prefix: str, on_apply, now: dt.datetime | None = None,
+                 started_ids=()) -> None:
     """🩹 Injury watch: per tagged player in the lineup — chip, body part, headline + age (story on expand) and
     the backup line with an Apply button. `on_apply(new_ids, slot)` runs when Apply is clicked. Nothing for
-    builds without injury data."""
+    builds without injury data. `started_ids` (NBA late swap): players whose game has started get a note
+    instead of a backup line."""
     import streamlit as st
     if not has_injury_data(pool):
         return
@@ -526,6 +528,7 @@ def injury_watch(pool: pd.DataFrame, ids, backups, key_prefix: str, on_apply, no
     shown = tagged_ids(pool, ids, include_healthy=True)    # P players still show their news
     by = _by_id(pool)
     name_of = {int(i): str(n) for i, n in zip(by.index, by["name"])}
+    started = {int(i) for i in started_ids}
     with st.expander("🩹 Injury watch", expanded=bool(need)):
         if not shown:
             st.caption("No injury tags in this lineup.")
@@ -534,6 +537,9 @@ def injury_watch(pool: pd.DataFrame, ids, backups, key_prefix: str, on_apply, no
         for t in shown:
             st.markdown(watch_blurb(by.loc[t], now), unsafe_allow_html=True)
             if t not in need:
+                continue
+            if t in started:
+                st.caption("⏱ His game has started — he stays in the lineup.")
                 continue
             rows = bk[bk["tagged_dk_id"].astype("int64") == t] if len(bk) else bk
             if not len(rows):
