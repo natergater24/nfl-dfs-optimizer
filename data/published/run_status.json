@@ -18,5 +18,6 @@
       "ok": true,
       "message": "22341 player-weeks through 2026 week 13; model fit on 2018 team-games; actual points filled for 2054 player-slates"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }
