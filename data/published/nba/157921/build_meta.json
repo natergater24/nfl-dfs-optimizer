@@ -2,12 +2,12 @@
   "n_sims": 10000,
   "seed": 20261023,
   "stats_match_rate": 0.9830508474576272,
-  "sims_fingerprint": "a132af3577c61d1e60230d5f017b9f65d4a30552d7fc3b9351dbaa499669ca4b",
-  "built_at_utc": "2026-12-08T19:00:24+00:00",
+  "sims_fingerprint": "de586f3d8082479a78a8c35d4db00f3db0b3fd094a61d2c07c359ccc967dc4f0",
+  "built_at_utc": "2026-12-08T23:51:21+00:00",
   "draft_group_id": 157921,
   "name": "Main",
   "start": "2026-12-08T19:00:00",
   "games": 2,
-  "odds_remaining": "466",
+  "odds_remaining": "462",
   "slate_date": "2026-12-08"
 }
