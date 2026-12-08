@@ -17,7 +17,7 @@ from nfldfs.sim_eval import contest_metric, lineup_scores
 
 from .config import MIN_SALARY_DEFAULT, SALARY_CAP
 from .lineups import REBUILD_CANDIDATES, best_lineup, to_rows
-from .optimizer import InfeasibleError
+from .optimizer import InfeasibleError, solve_lineup
 from .rules import ROSTER_SLOTS
 
 ALL_STARTED = "All games have started — nothing left to change."
@@ -69,28 +69,46 @@ def repick(pool: pd.DataFrame, sims: np.ndarray, field: np.ndarray, contest: dic
     """Best lineup that keeps `lineup`'s started-game players in their slots and changes only the rest.
     Raises InfeasibleError (naming the fixed salary and the cap left) when no such lineup exists."""
     lineup = [int(d) for d in lineup]
-    if not started_games(pool, now_et):
+    started = started_games(pool, now_et)
+    if not started:
         ids, metric = best_lineup(pool, sims, field, contest, locks=locks, excludes=excludes,
                                   n_candidates=n_candidates, min_salary=min_salary)
         return RepickResult(ids, metric, [], [d for d in ids if d not in lineup],
                             "No games have started — full re-pick.")
-    if started_games(pool, now_et) >= set(pool["game"]):
+    if started >= {str(g) for g in pool["game"]}:
         metric = contest_metric(lineup_scores(sims, [to_rows(pool, lineup)]), lineup_scores(sims, field),
                                 contest["metric"])
         return RepickResult(lineup, float(metric[0]), list(lineup), [], ALL_STARTED)
     fixed, exclude = started_constraints(pool, lineup, now_et, locks)
+    excl = set(excludes) | exclude
+    below_min = ""
     try:
-        ids, metric = best_lineup(pool, sims, field, contest, locks=locks, excludes=set(excludes) | exclude,
+        ids, metric = best_lineup(pool, sims, field, contest, locks=locks, excludes=excl,
                                   n_candidates=n_candidates, min_salary=min_salary, fixed=fixed)
     except InfeasibleError as e:
         if not fixed:
             raise
-        spent = int(pool.set_index("dk_id").loc[list(fixed.values()), "salary"].sum())
-        open_spots = len(ROSTER_SLOTS) - len(fixed)
-        raise InfeasibleError(f"Can't re-pick around the {len(fixed)} started player(s): they use ${spent:,} "
-                              f"of the cap, leaving ${SALARY_CAP - spent:,} for {open_spots} open spot(s). "
-                              f"({e})") from e
+        try:   # cheap started players can leave the app's minimum out of reach; DraftKings has no minimum
+            ids, metric = best_lineup(pool, sims, field, contest, locks=locks, excludes=excl,
+                                      n_candidates=n_candidates, min_salary=0, fixed=fixed)
+            below_min = f" Below the ${min_salary:,} app minimum (DraftKings doesn't require one)."
+        except InfeasibleError as e2:
+            raise _repick_error(pool, fixed, locks, excl, e2) from e
     kept = list(fixed.values())
     changed = [d for d in ids if d not in lineup]
     return RepickResult(ids, metric, kept, changed,
-                        f"Kept {len(kept)} player(s) whose games have started; changed {len(changed)}.")
+                        f"Kept {len(kept)} player(s) whose games have started; changed {len(changed)}.{below_min}")
+
+
+def _repick_error(pool, fixed: dict[str, int], locks, excludes, err: InfeasibleError) -> InfeasibleError:
+    """Explain a failed re-pick: name the started players' salary and the cap left only when the cap is
+    what blocks it (the same constraints solve with an unlimited cap)."""
+    head = f"Can't re-pick around the {len(fixed)} started player(s)"
+    try:
+        solve_lineup(pool, pool["median"].to_numpy(float), min_salary=0, max_salary=10**9, locks=locks,
+                     excludes=excludes, fixed=fixed)
+    except InfeasibleError:
+        return InfeasibleError(f"{head}. ({err})")
+    spent = int(pool.set_index("dk_id").loc[list(fixed.values()), "salary"].sum())
+    return InfeasibleError(f"{head}: they use ${spent:,} of the cap, leaving ${SALARY_CAP - spent:,} for "
+                           f"{len(ROSTER_SLOTS) - len(fixed)} open spot(s). ({err})")

@@ -152,3 +152,34 @@ def test_injury_backups_respects_started_games(slate):
         assert set(bk.tagged_dk_id) == {tagged_late}                              # no row for a started player
         assert not {int(i) for ins in bk.in_dk_ids for i in ins} & exclude
         assert not {int(i) for outs in bk.out_dk_ids for i in outs} & set(three)
+
+
+def test_repick_drops_app_minimum_when_started_players_are_cheap(slate):
+    pool, sims, field, _, lineup, three = slate
+    pool = pool.copy()
+    pool.loc[pool.dk_id.isin(three), "salary"] = 3000
+    pool.loc[~pool.dk_id.isin(three), "salary"] = pool.loc[~pool.dk_id.isin(three), "salary"].clip(upper=7000)
+    r = LS.repick(pool, sims, field, CONTEST, lineup, NOW, n_candidates=2)   # $9,000 + 5 x $7,000 < $49,000
+    assert all(r.ids[k] == d for k, d in enumerate(lineup) if d in three) and _legal(pool, r.ids)
+    assert pool.set_index("dk_id").loc[r.ids, "salary"].sum() < 49_000
+    assert r.message.endswith("Below the $49,000 app minimum (DraftKings doesn't require one).")
+    plain = LS.repick(slate[0], sims, field, CONTEST, lineup, NOW, n_candidates=2)
+    assert "app minimum" not in plain.message
+
+
+def test_repick_infeasible_not_salary_is_neutral(slate):
+    pool, sims, field, _, lineup, three = slate
+    late = next(d for d in lineup if d not in three)
+    with pytest.raises(InfeasibleError, match=r"^Can't re-pick around the 3 started player\(s\)") as e:
+        LS.repick(pool, sims, field, CONTEST, lineup, NOW, locks=[late], excludes=[late], n_candidates=2)
+    assert "$" not in str(e.value)
+
+
+def test_started_games_tz_aware_now(slate):
+    from datetime import timezone
+    pool, _, _, early_game, _, _ = slate
+    assert LS.started_games(pool, datetime(2026, 10, 24, 23, 30, tzinfo=timezone.utc)) == {early_game}  # 19:30 EDT
+    assert LS.started_games(pool, datetime(2026, 10, 24, 22, 59, tzinfo=timezone.utc)) == set()         # 18:59 EDT
+    dec = pool.assign(tip=pool["tip"].str.replace("2026-10-24", "2026-12-08"))
+    assert LS.started_games(dec, datetime(2026, 12, 9, 0, 30, tzinfo=timezone.utc)) == {early_game}     # 19:30 EST
+    assert LS.started_games(dec, datetime(2026, 12, 8, 23, 59, tzinfo=timezone.utc)) == set()           # 18:59 EST
