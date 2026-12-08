@@ -13,6 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from nbadfs.build import sims_fingerprint
+from nbadfs.late_swap import started_games
 from nbadfs.simulate import simulate
 from nfldfs import config
 from nfldfs.sim_eval import lineup_scores
@@ -41,16 +42,121 @@ def load_run_status(nba_dir: Path) -> dict:
     return _json(Path(nba_dir) / "run_status.json") or {}
 
 
-def default_slate(slates: list[dict], now_et: dt.datetime) -> int:
-    """Index of the first published slate that hasn't started yet, else the last published one (0 if none)."""
-    if now_et.tzinfo is None:
-        now_et = now_et.replace(tzinfo=EASTERN)
-    published = [i for i, s in enumerate(slates) if s.get("published")]
-    for i in published:
-        start = to_eastern(slates[i].get("start"))
-        if start is not None and start > now_et:
+def now_et() -> dt.datetime:
+    """Now as a naive America/New_York datetime (Streamlit Cloud runs on UTC). Env NBA_NOW_ET (ISO) overrides it."""
+    env = os.environ.get("NBA_NOW_ET")
+    if env:
+        return _naive_et(dt.datetime.fromisoformat(env))
+    return dt.datetime.now(EASTERN).replace(tzinfo=None)
+
+
+def _naive_et(when: dt.datetime) -> dt.datetime:
+    return when.astimezone(EASTERN).replace(tzinfo=None) if when.tzinfo is not None else when
+
+
+def _naive_tip(iso) -> dt.datetime | None:
+    when = to_eastern(iso)
+    return None if when is None else when.replace(tzinfo=None)
+
+
+def _meta_games(meta: dict) -> list[dict]:
+    games = (meta or {}).get("games")
+    return games if isinstance(games, list) else []          # builds before the games list stored an int
+
+
+def slate_tips(nba_dir: Path, slates: list[dict]) -> dict[int, list[str]]:
+    """draft_group_id -> its games' tip times (naive ET ISO) from each slate's build_meta.json; slates without
+    a games list are left out (default_slate then uses the slate's start)."""
+    out = {}
+    for s in slates:
+        dg = s.get("draft_group_id")
+        try:
+            games = _meta_games(_json(Path(nba_dir) / str(dg) / "build_meta.json"))
+        except (OSError, ValueError):
+            games = []
+        tips = [g["tip"] for g in games if g.get("tip")]
+        if tips:
+            out[int(dg)] = tips
+    return out
+
+
+def default_slate(slates: list[dict], now_et: dt.datetime, tips: dict | None = None) -> int:
+    """Index of the slate to show first, among published ones: the earliest whose first game hasn't tipped;
+    else the latest-starting one that still has an untipped game; else the latest-starting (0 if none).
+    `tips` (draft_group_id -> tip ISO strings, see slate_tips) supplies the games still to play; a slate
+    without tips counts as one game at its start."""
+    now = _naive_et(now_et)
+    tips = tips or {}
+    rows = []
+    for i, s in enumerate(slates):
+        if not s.get("published"):
+            continue
+        times = [t for t in (_naive_tip(x) for x in tips.get(s.get("draft_group_id"), [])) if t is not None]
+        start = _naive_tip(s.get("start")) or (min(times) if times else None)
+        if start is None:
+            continue
+        rows.append((start, i, times or [start]))
+    if not rows:
+        published = [i for i, s in enumerate(slates) if s.get("published")]
+        return published[-1] if published else 0
+    rows.sort(key=lambda r: (r[0], r[1]))
+    for start, i, _ in rows:
+        if start > now:
             return i
-    return published[-1] if published else 0
+    left = [r for r in rows if any(t > now for t in r[2])]
+    return (left or rows)[-1][1]
+
+
+def _total_text(total) -> str:
+    return "—" if total is None or pd.isna(total) else f"{float(total):g}"
+
+
+def _spread_text(g: dict) -> str:
+    s = g.get("home_spread")
+    if s is None or pd.isna(s):
+        return "—"
+    s = float(s)
+    if s == 0:
+        return "PK"
+    return f"{g['home'] if s < 0 else g['away']} −{abs(s):g}"
+
+
+def _clock(when: dt.datetime) -> str:
+    return f"{when.hour % 12 or 12}:{when:%M} {'AM' if when.hour < 12 else 'PM'}"
+
+
+GAMES_COLUMNS = ["Tip", "Game", "Total", "Spread", "started"]
+
+
+def games_table(meta: dict, now_et: dt.datetime) -> pd.DataFrame:
+    """The slate's games from build meta: tip (h:mm PM, ET), away @ home, total, favourite's spread, started."""
+    games = [g for g in _meta_games(meta) if g.get("tip") and g.get("game")]
+    if not games:
+        return pd.DataFrame(columns=GAMES_COLUMNS)
+    started = started_games(pd.DataFrame({"game": [g["game"] for g in games], "tip": [g["tip"] for g in games]}),
+                            _naive_et(now_et))
+    return pd.DataFrame({
+        "Tip": [_clock(_naive_tip(g["tip"])) for g in games],
+        "Game": [f"{g.get('away', '?')} @ {g.get('home', '?')}" for g in games],
+        "Total": [_total_text(g.get("total")) for g in games],
+        "Spread": [_spread_text(g) for g in games],
+        "started": [g["game"] in started for g in games]})
+
+
+STALE_WARNING = "⚠ Built before {away} @ {home} tipped off ({tip} ET) — refresh for the latest news."
+
+
+def stale_warning(meta: dict, now_et: dt.datetime) -> str | None:
+    """Warning copy for the latest game that tipped after this build was made (built < tip <= now), else None."""
+    built = to_eastern((meta or {}).get("built_at_utc"))
+    if built is None:
+        return None
+    built, now = built.replace(tzinfo=None), _naive_et(now_et)
+    hits = [(t, g) for g in _meta_games(meta) if (t := _naive_tip(g.get("tip"))) is not None and built < t <= now]
+    if not hits:
+        return None
+    tip, g = max(hits, key=lambda h: h[0])
+    return STALE_WARNING.format(away=g.get("away", "?"), home=g.get("home", "?"), tip=_clock(tip))
 
 
 def slate_label(s: dict) -> str:

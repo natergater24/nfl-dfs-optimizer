@@ -36,7 +36,7 @@ def nba_pub(tmp_path_factory):
     pub = tmp_path_factory.mktemp("published")
     for s in SLATES[:2]:
         r = {**res, "meta": {**res["meta"], "draft_group_id": s["draft_group_id"], "name": s["name"],
-                             "start": s["start"], "games": s["games"], "odds_remaining": "463"}}
+                             "start": s["start"], "n_games": s["games"], "odds_remaining": "463"}}
         B.write_published(r, pub / "nba" / str(s["draft_group_id"]))
     (pub / "nba" / "slates.json").write_text(json.dumps(SLATES))
     (pub / "nba" / "run_status.json").write_text(json.dumps({"stage": "nba", "ok": True, "steps": []}))
@@ -418,3 +418,134 @@ def test_nba_page_loads_without_injury_data(monkeypatch, nba_pub, tmp_path):
     out = sd.pool[~sd.pool.playable.astype(bool)].iloc[0]
     assert views.player_label(out).endswith(" · OUT")                       # old builds keep the old label
     assert all(r["inj"] == "" for r in views.builder_records(sd.pool, {"median": 1.0}))
+
+
+# ── slate choice after tip-off, games list, refresh warning ────────────────────────────────────────────
+
+def _games(*rows):
+    """meta "games" entries from (away, home, "HH:MM", total, home_spread) on 2026-10-25."""
+    return [{"game": f"{a}@{h}", "away": a, "home": h, "tip": f"2026-10-25T{t}:00", "total": tot,
+             "home_spread": sp} for a, h, t, tot, sp in rows]
+
+
+TIP_SLATES = [{"draft_group_id": 1, "name": "Early", "start": "2026-10-25T17:00:00", "games": 2, "published": True},
+              {"draft_group_id": 2, "name": "Main", "start": "2026-10-25T19:00:00", "games": 2, "published": True},
+              {"draft_group_id": 3, "name": "Late", "start": "2026-10-25T21:00:00", "games": 2, "published": True}]
+TIPS = {1: _games(("ORL", "MIA", "17:00", 224.5, -1.5), ("BOS", "NYK", "19:30", 219.0, 3.0)),
+        2: _games(("ORL", "MIA", "19:00", 224.5, -1.5), ("DEN", "LAL", "22:00", None, None)),
+        3: _games(("PHX", "SAC", "21:00", 230.0, 0.0), ("DEN", "LAL", "22:30", 228.5, 2.5))}
+
+
+def _n(h, m=0):
+    return dt.datetime(2026, 10, 25, h, m)
+
+
+def test_default_slate_rules():
+    from nbadfs_app.data import default_slate
+    tips = {dg: [g["tip"] for g in gs] for dg, gs in TIPS.items()}
+    assert default_slate(TIP_SLATES, _n(16), tips) == 0           # Early still to come
+    assert default_slate(TIP_SLATES, _n(17, 30), tips) == 1       # Early tipped -> earliest untipped: Main
+    assert default_slate(TIP_SLATES, _n(20), tips) == 2           # Late hasn't tipped
+    assert default_slate(TIP_SLATES, _n(21, 30), tips) == 2       # all started; Late latest with an untipped game
+    assert default_slate(TIP_SLATES, _n(22, 10), tips) == 2       # Main and Late still have games to play -> Late
+    assert default_slate(TIP_SLATES, _n(23), tips) == 2           # every game started -> latest-starting
+
+
+def test_default_slate_prefers_slate_with_games_left():
+    from nbadfs_app.data import default_slate
+    tips = {1: ["2026-10-25T17:00:00", "2026-10-25T23:00:00"], 2: ["2026-10-25T19:00:00"],
+            3: ["2026-10-25T21:00:00"]}
+    assert default_slate(TIP_SLATES, _n(22), tips) == 0           # only Early still has a game to play
+
+
+def test_slate_tips_reads_build_meta(tmp_path):
+    from nbadfs_app.data import slate_tips
+    for dg, games in TIPS.items():
+        (tmp_path / str(dg)).mkdir()
+        (tmp_path / str(dg) / "build_meta.json").write_text(json.dumps({"games": games, "n_games": 2}))
+    (tmp_path / "4").mkdir()
+    (tmp_path / "4" / "build_meta.json").write_text(json.dumps({"games": 3}))      # an old build: int games
+    tips = slate_tips(tmp_path, [*TIP_SLATES, {"draft_group_id": 4}, {"draft_group_id": 5}])
+    assert tips[2] == ["2026-10-25T19:00:00", "2026-10-25T22:00:00"]
+    assert 4 not in tips and 5 not in tips
+
+
+def test_started_uses_eastern_time_not_utc():
+    from nbadfs_app import data
+    now_utc = dt.datetime(2026, 10, 25, 19, 0, tzinfo=dt.timezone.utc)     # 3:00 PM ET
+    meta = {"games": TIPS[2]}
+    assert not data.games_table(meta, now_utc)["started"].any()
+    tips = {dg: [g["tip"] for g in gs] for dg, gs in TIPS.items()}
+    assert data.default_slate(TIP_SLATES, now_utc, tips) == 0
+
+
+def test_now_et_env_override_and_naive(monkeypatch):
+    from nbadfs_app import data
+    monkeypatch.setenv("NBA_NOW_ET", "2026-10-25T20:15:00")
+    assert data.now_et() == _n(20, 15)
+    monkeypatch.delenv("NBA_NOW_ET")
+    now = data.now_et()
+    assert now.tzinfo is None
+    real = dt.datetime.now(EASTERN).replace(tzinfo=None)
+    assert abs((real - now).total_seconds()) < 60
+
+
+def test_games_table_grays_started():
+    from nbadfs_app import data
+    t = data.games_table({"games": TIPS[1] + TIPS[3][:1]}, _n(18))
+    assert list(t.columns) == ["Tip", "Game", "Total", "Spread", "started"]
+    assert list(t["Tip"]) == ["5:00 PM", "7:30 PM", "9:00 PM"]
+    assert list(t["Game"]) == ["ORL @ MIA", "BOS @ NYK", "PHX @ SAC"]
+    assert list(t["Total"]) == ["224.5", "219", "230"]
+    assert list(t["Spread"]) == ["MIA −1.5", "BOS −3", "PK"]
+    assert list(t["started"]) == [True, False, False]
+    t2 = data.games_table({"games": TIPS[2]}, _n(18))
+    assert list(t2["Total"]) == ["224.5", "—"] and list(t2["Spread"]) == ["MIA −1.5", "—"]
+    assert data.games_table({"games": 3}, _n(18)).empty                    # an old build
+    assert data.games_table({}, _n(18)).empty
+
+
+def test_stale_warning_copy_and_none():
+    from nbadfs_app import data
+    meta = {"built_at_utc": "2026-10-25T22:30:00+00:00",                    # 6:30 PM ET
+            "games": _games(("ORL", "MIA", "19:00", 224.5, -1.5), ("DEN", "LAL", "21:30", None, None))}
+    assert data.stale_warning(meta, _n(20)) == ("⚠ Built before ORL @ MIA tipped off (7:00 PM ET) — "
+                                                "refresh for the latest news.")
+    assert data.stale_warning(meta, _n(22)).startswith("⚠ Built before DEN @ LAL tipped off (9:30 PM ET)")
+    assert data.stale_warning(meta, _n(18, 45)) is None
+    assert data.stale_warning({**meta, "built_at_utc": "2026-10-26T02:00:00+00:00"}, _n(22)) is None
+    assert data.stale_warning({"games": meta["games"]}, _n(22)) is None
+
+
+def _stale_pub(src, tmp_path, built_utc):
+    import shutil
+    pub = tmp_path / "stale"
+    shutil.copytree(src, pub)
+    for s in SLATES[:2]:
+        p = pub / "nba" / str(s["draft_group_id"]) / "build_meta.json"
+        meta = json.loads(p.read_text())
+        meta["built_at_utc"] = built_utc
+        p.write_text(json.dumps(meta))
+    return pub
+
+
+def test_page_shows_games_and_warning(monkeypatch, nba_pub, tmp_path):
+    from nbadfs_app import data
+    src, res = nba_pub
+    pub = _stale_pub(src, tmp_path, "2026-10-23T22:30:00+00:00")          # built 6:30 PM ET
+    monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 19, 30))
+    at = _app(monkeypatch, pub, "1")
+    assert not at.exception
+    assert at.radio(key="nba_slate").value == "Night · 9:30 PM ET · 3 games"    # Main tipped at 7:00
+    md = " ".join(m.value for m in at.markdown)
+    assert "Games" in md and "7:00 PM · ATL @ CHA" in md and "8:00 PM · DET @ MIA" in md
+    assert "opacity:0.4" in md and "started" in md
+    stale = [w.value for w in at.warning if "Built before" in w.value]   # Streamlit shows the leading ⚠ as the icon
+    assert len(stale) == 1 and "(7:00 PM ET)" in stale[0] and "Get latest" in stale[0]
+    local = _app(monkeypatch, pub, "0")
+    assert any("Refresh NBA now" in w.value for w in local.warning if "Built before" in w.value)
+    monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 18, 45))
+    early = _app(monkeypatch, pub, "1")
+    assert early.radio(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
+    assert not any("Built before" in w.value for w in early.warning)
+    assert "opacity:0.4" not in " ".join(m.value for m in early.markdown)

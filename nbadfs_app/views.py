@@ -270,7 +270,7 @@ def render() -> None:
         if len(flash) > 2 and flash[2]:
             st.code(flash[2])
     st.title("NBA DFS Lineups")
-    now = dt.datetime.now(ui.EASTERN)
+    now = data.now_et()
     published = [s for s in (slates or []) if s.get("published")]
     if not published:
         if slates == []:
@@ -283,11 +283,16 @@ def render() -> None:
         return
 
     labels = [data.slate_label(s) for s in published]
-    choice = st.radio("Slate", labels, index=data.default_slate(published, now), horizontal=True, key="nba_slate")
+    choice = st.radio("Slate", labels, index=data.default_slate(published, now, data.slate_tips(nba_dir, published)),
+                      horizontal=True, key="nba_slate")
     slate = published[labels.index(choice)]
     dg = int(slate["draft_group_id"])
     st.session_state.nba_dg = dg
     sd = _load(str(nba_dir), dg, data.slate_stamp(nba_dir, dg))
+    _games_list(sd.meta, now)
+    stale = data.stale_warning(sd.meta, now)
+    if stale:
+        st.warning(f"{stale} {STALE_HINT_HOSTED if hosted else STALE_HINT_LOCAL}")
 
     built = sd.meta.get("built_at_utc")
     refreshed = ui.to_eastern(built)
@@ -319,7 +324,7 @@ def render() -> None:
         st.session_state.pop("nba_focus_slot", None)
 
     with st.sidebar:
-        st.caption(f"{slate.get('name', '')}: {sd.meta.get('games', '?')} games · {sd.meta.get('n_sims', 0):,} sims · "
+        st.caption(f"{slate.get('name', '')}: {_n_games(sd.meta)} games · {sd.meta.get('n_sims', 0):,} sims · "
                    f"name match {sd.meta.get('stats_match_rate', 0):.0%} · "
                    f"Odds API left: {sd.meta.get('odds_remaining', '?')}")
         with st.popover("ℹ️ Key", width="stretch"):
@@ -334,6 +339,28 @@ def render() -> None:
         _tweak(sd, key, label)
     with tabs[3]:
         st.caption("NBA results arrive in phase 3.")
+
+
+STALE_HINT_LOCAL = "Click ⟳ Refresh NBA now in the sidebar."
+STALE_HINT_HOSTED = "Tap 🔄 Get latest — the Mac rebuilds at 2:00 and 6:30 PM."
+
+
+def _n_games(meta: dict):
+    games = meta.get("games")
+    return meta.get("n_games", len(games) if isinstance(games, list) else games if games is not None else "?")
+
+
+def _games_list(meta: dict, now) -> None:
+    """Compact tip · away @ home · total · spread lines; started games at 40% opacity with "started"."""
+    table = data.games_table(meta, now)
+    if table.empty:
+        return
+    lines = []
+    for r in table.itertuples(index=False):
+        text = f"{r.Tip} · {r.Game} · {r.Total} · {r.Spread}"
+        lines.append(f'<span style="opacity:0.4">{text} · started</span>' if r.started else text)
+    st.markdown('<div style="font-size:0.85em;line-height:1.5"><b>Games</b><br>' + "<br>".join(lines) + "</div>",
+                unsafe_allow_html=True)
 
 
 def _metrics(cols, total, median, ceiling):
