@@ -154,7 +154,8 @@ def test_tweak_rebuild_excludes_player(monkeypatch, nba_pub):
     rec = sd.lineups[(sd.lineups.contest_key == key) & (sd.lineups["rank"] == 0)]
     gone = int(rec.dk_id.iloc[0])
     label = views.player_label(sd.pool.set_index("dk_id").loc[gone], gone)
-    at.multiselect(key="nba_excludes").set_value([label]).run()
+    assert label in at.multiselect(key="nba_excludes").options              # shown by label, selected by dk_id
+    at.multiselect(key="nba_excludes").set_value([gone]).run()
     at.button(key="nba_rebuild").click().run()
     assert not at.exception
     rb = at.session_state["nba_rebuilt"]
@@ -682,7 +683,7 @@ def test_repick_uses_my_lineup_when_sent(monkeypatch, nba_late):
     assert at.session_state[f"nba_repick_{dg}_single_entry_mine"]["before"] == rec
     at.button(key="nba_repick_back_mine_single_entry").click().run()
     assert at.session_state["nba_my_ids"] == rec
-    assert views.on_screen_lineup(sd, "single_entry", rec) == rec
+    assert views.on_screen_lineup(sd, "single_entry", rec, sent=True) == rec
 
 
 def test_repick_button_disabled_when_all_started(monkeypatch, nba_pub):
@@ -728,7 +729,7 @@ def test_tweak_lists_in_progress_as_lock_only(monkeypatch, nba_late):
     rec = sd.lineups[(sd.lineups.contest_key == "single_entry") & (sd.lineups["rank"] == 0)].dk_id.astype(int).tolist()
     open_ids = [d for d in rec if d not in started]
     gone = open_ids[0]
-    at.multiselect(key="nba_excludes").set_value([views.player_label(by.loc[gone], gone, started)]).run()
+    at.multiselect(key="nba_excludes").set_value([gone]).run()
     at.button(key="nba_rebuild").click().run()
     assert not at.exception
     rb = at.session_state["nba_rebuilt"]
@@ -792,3 +793,124 @@ def test_backups_after_tip_skip_started_players(monkeypatch, nba_injured):
     fixed, excl = views.late_constraints(sd, rec, now)
     assert set(fixed.values()) == set(rec) - set(open_ids) and excl == started - set(rec)
     assert views.late_constraints(sd, rec, dt.datetime(2026, 10, 23, 18, 0)) == (None, None)
+
+
+# ── fix round 1 ─────────────────────────────────────────────────────────────────────────────────────────
+
+def _rank0(sd, key):
+    return sd.lineups[(sd.lineups.contest_key == key) & (sd.lineups["rank"] == 0)].dk_id.astype(int).tolist()
+
+
+def test_on_screen_lineup_needs_explicit_send(nba_late):
+    from nbadfs_app import data, views
+    sd = data.load_slate(nba_late / "nba", 901)
+    se, lt = _rank0(sd, "single_entry"), _rank0(sd, "large_tournament")
+    assert views.on_screen_lineup(sd, "large_tournament", se) == lt               # not sent: the shown recommendation
+    assert views.on_screen_lineup(sd, "large_tournament", se, sent=True) == se    # sent: his lineup
+
+
+def test_contest_switch_rebuild_uses_shown_recommendation(monkeypatch, nba_late):
+    """My Lineup still holds the single-entry lineup (never sent); after switching to Large tournament the
+    late-swap rebuild must keep the large-tournament lineup's started players, not the single-entry one's."""
+    from nbadfs.config import NBA_CONTEST_TYPES
+    from nbadfs_app import data, views
+    monkeypatch.setattr(views, "REBUILD_CANDIDATES", 3)
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    at = _at(monkeypatch, nba_late, now)
+    assert not at.session_state["nba_my_sent"]
+    at.selectbox(key="nba_contest_label").set_value(NBA_CONTEST_TYPES["large_tournament"]["label"]).run()
+    sd = data.load_slate(nba_late / "nba", at.session_state["nba_dg"])
+    started = _started(sd.pool, now)
+    lt = _rank0(sd, "large_tournament")
+    assert at.session_state["nba_my_ids"] != lt
+    gone = next(d for d in lt if d not in started)
+    at.multiselect(key="nba_excludes").set_value([gone]).run()
+    at.button(key="nba_rebuild").click().run()
+    assert not at.exception
+    rb = at.session_state["nba_rebuilt"]
+    assert any(d in started for d in lt)
+    for k, d in enumerate(lt):
+        if d in started:
+            assert rb["ids"][k] == d
+
+
+def test_my_sent_marker_set_and_reset(monkeypatch, nba_late):
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    assert at.session_state["nba_my_sent"] is False
+    at.button(key="nba_builder_load").click().run()
+    assert at.session_state["nba_my_sent"] is True
+    at.radio(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
+    assert at.session_state["nba_my_sent"] is False                       # a new slate starts My Lineup over
+
+
+def _swap_lines(at):
+    return [m.value for m in at.markdown if m.value.startswith("Swap **")]
+
+
+def test_swaps_skip_started_games(monkeypatch, nba_late):
+    from nbadfs_app import data
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    before = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 18, 0))
+    sd = data.load_slate(nba_late / "nba", before.session_state["nba_dg"])
+    started = _started(sd.pool, now)
+    by = sd.pool.set_index("dk_id")
+    sw = sd.swaps[sd.swaps.contest_key == "single_entry"]
+    touching = sw[sw.out_id.astype(int).isin(started) | sw.in_id.astype(int).isin(started)]
+    assert len(touching)                                                  # the fixture has swaps to hide
+    names = {by.at[int(d), "name"] for d in [*touching.out_id, *touching.in_id] if int(d) in started}
+    after = _at(monkeypatch, nba_late, now)
+    lines = _swap_lines(after)
+    assert len(lines) == len(sw) - len(touching)
+    assert not any(f"**{n}**" in line for line in lines for n in names)
+
+
+def test_swaps_hidden_while_repick_active(monkeypatch, nba_late):
+    from nbadfs_app import views
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    assert _swap_lines(at) == []
+    assert any(views.SWAPS_HIDDEN in c.value for c in at.caption)
+
+
+def test_repeated_repick_in_out_vs_original(monkeypatch, nba_late):
+    from nbadfs_app import data
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    dg = at.session_state["nba_dg"]
+    sd = data.load_slate(nba_late / "nba", dg)
+    rec = _rank0(sd, "single_entry")
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    assert at.session_state[f"nba_repick_{dg}_single_entry"]["before"] == rec      # still the original
+    md = "\n".join(m.value for m in at.markdown)
+    assert "Compared with the original" in md
+    assert any(b.label == "↩ Back to the original" for b in at.button)
+
+
+def test_lock_survives_tip(monkeypatch, nba_late):
+    from nbadfs_app import data
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 18, 0))
+    sd = data.load_slate(nba_late / "nba", at.session_state["nba_dg"])
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    who = int(next(iter(_started(sd.pool, now))))
+    at.multiselect(key="nba_locks").set_value([who]).run()
+    assert at.multiselect(key="nba_locks").value == [who]
+    monkeypatch.setattr(data, "now_et", lambda: now)
+    at.run()
+    assert not at.exception
+    assert at.multiselect(key="nba_locks").value == [who]                 # the label gained ⏱, the lock stayed
+    assert any(o.startswith("⏱ ") for o in at.multiselect(key="nba_locks").options)
+
+
+def test_exclude_of_player_who_tips_drops_quietly(monkeypatch, nba_late):
+    from nbadfs_app import data
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 18, 0))
+    sd = data.load_slate(nba_late / "nba", at.session_state["nba_dg"])
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    who = next(d for d in _started(sd.pool, now) if bool(sd.pool.set_index("dk_id").at[d, "playable"]))
+    at.multiselect(key="nba_excludes").set_value([who]).run()
+    monkeypatch.setattr(data, "now_et", lambda: now)
+    at.run()
+    assert not at.exception
+    assert who not in at.multiselect(key="nba_excludes").value         # started players can't be excluded

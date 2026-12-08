@@ -35,6 +35,7 @@ BUILDER_FIELDS = ["dk_id", "name", "position", "team", "opp", "salary", "median"
 INJURED_ONLY = "🩹 Injured / questionable only"
 STARTED = "⏱ "                                   # in front of names of players whose game has tipped
 REPICK = "🔄 Re-pick open games"
+SWAPS_HIDDEN = "Swaps are hidden while the re-picked lineup is shown — they were measured against the original."
 REPICK_HELP = ("Keeps the players whose games have started in their slots and re-picks only the spots in games "
                "that haven't tipped.")
 
@@ -104,13 +105,14 @@ def mark_started(df: pd.DataFrame, started) -> pd.DataFrame:
 
 
 def in_out_text(before, after, pool: pd.DataFrame) -> str:
-    """"In: A, B  Out: C, D" (markdown) for players new to / gone from a lineup."""
+    """"Compared with the original — In: A, B · Out: C, D" (markdown): players new to / gone from `after`
+    relative to `before` (the lineup before the first re-pick, which "Back to the original" restores)."""
     name = pool.set_index("dk_id")["name"]
     ins = [ui.safe(name.get(int(d), d)) for d in after if int(d) not in {int(x) for x in before}]
     outs = [ui.safe(name.get(int(d), d)) for d in before if int(d) not in {int(x) for x in after}]
     if not ins and not outs:
-        return "No changes — the open spots already hold the best picks."
-    return f"**In:** {', '.join(ins)} · **Out:** {', '.join(outs)}"
+        return "Compared with the original: no changes — the open spots already hold the best picks."
+    return f"Compared with the original — **In:** {', '.join(ins)} · **Out:** {', '.join(outs)}"
 
 
 def delta_text(delta: float) -> str:
@@ -237,8 +239,14 @@ def _watch(sd: data.SlateData, ids, key: str, prefix: str, on_apply, published: 
     ui.injury_watch(sd.pool, ids, bk, prefix, on_apply, started_ids=started & {int(i) for i in ids if i is not None})
 
 
-def _to_my_lineup(new_ids, slot, what="Backup") -> None:
+def _set_mine(new_ids) -> None:
+    """Put a lineup into 🛠 My Lineup and mark it as Nathan's (late-swap rebuilds then keep it fixed)."""
     st.session_state.nba_my_ids = list(new_ids)
+    st.session_state.nba_my_sent = True
+
+
+def _to_my_lineup(new_ids, slot, what="Backup") -> None:
+    _set_mine(new_ids)
     st.session_state.nba_focus_slot = slot
     st.session_state.nba_focus_token = st.session_state.get("nba_focus_token", 0) + 1
     st.toast(f"{what} copied into 🛠 My Lineup — open that tab.")
@@ -251,7 +259,7 @@ def _apply_mine(new_ids, slot) -> None:
 
 
 def _send_rebuilt(new_ids, slot=None) -> None:
-    st.session_state.nba_my_ids = list(new_ids)
+    _set_mine(new_ids)
     st.session_state.nba_flash = (True, "Copied into 🛠 My Lineup" if slot is None else "Backup copied into 🛠 My Lineup")
     st.rerun()
 
@@ -318,15 +326,14 @@ def _repick_note(sd: data.SlateData, rp: dict, back_key: str) -> bool:
     return st.button("↩ Back to the original", key=back_key)
 
 
-def on_screen_lineup(sd: data.SlateData, key: str, my_ids=None) -> list[int]:
-    """The lineup a late-swap rebuild keeps fixed: 🛠 My Lineup when Nathan put a full lineup there that differs
-    from the recommendation, else the shown recommendation (a saved re-pick, or the published rank-0)."""
+def on_screen_lineup(sd: data.SlateData, key: str, my_ids=None, sent: bool = False) -> list[int]:
+    """The lineup a late-swap rebuild keeps fixed: 🛠 My Lineup when Nathan put a full lineup there (`sent`,
+    session nba_my_sent), else the shown recommendation (a saved re-pick, or the published rank-0)."""
     rec = _rec(sd, key).dk_id.astype(int).tolist()
     rp = _stored_repick(sd, _repick_key(sd.dg, key))
     shown = rp["ids"] if rp else rec
     mine = [i for i in (my_ids or []) if i is not None]
-    if (len(mine) == N_SLOTS and len(set(mine)) == N_SLOTS and all(int(i) in sd.row_of for i in mine)
-            and [int(i) for i in mine] != rec):
+    if sent and len(mine) == N_SLOTS and len(set(mine)) == N_SLOTS and all(int(i) in sd.row_of for i in mine):
         return [int(i) for i in mine]
     return shown
 
@@ -441,6 +448,7 @@ def render() -> None:
     if st.session_state.get("nba_my_dg") != dg:          # a new slate (or a new day): start My Lineup over
         st.session_state.nba_my_ids = _rec(sd, key).dk_id.astype(int).tolist()
         st.session_state.nba_my_dg = dg
+        st.session_state.nba_my_sent = False
         st.session_state.pop("nba_rebuilt", None)
         st.session_state.pop("nba_focus_slot", None)
         for k in [k for k in st.session_state if str(k).startswith("nba_repick_") and str(k).split("_")[2].isdigit()]:
@@ -527,6 +535,7 @@ def _recommended(sd: data.SlateData, key: str, now=None) -> None:
         st.rerun()
     new = _repick_button(sd, key, ids, now, f"nba_repick_btn_{key}")
     if new is not None:
+        new["before"] = rp["before"] if rp is not None else new["before"]     # In/Out and Back: vs the original
         st.session_state[store] = new
         st.rerun()
     _watch(sd, ids, key, f"nba_rec_{key}", _to_my_lineup, published=rp is None, now=now)
@@ -551,7 +560,10 @@ def _recommended(sd: data.SlateData, key: str, now=None) -> None:
     st.caption(f"The number is how the {_phrase(key).lower()} share moves, in percentage points. A ▼ swap scores "
                "worse in the sims — use it only if you want that player (a hunch, or a lower-owned look).")
     sw = sd.swaps[sd.swaps.contest_key == key]
-    if sw.empty:
+    if rp is not None:
+        st.caption(SWAPS_HIDDEN)
+        sw = sw.iloc[0:0]
+    elif sw.empty:
         st.caption("No cap-safe swaps for this lineup.")
     by = sd.pool.set_index("dk_id")
     for i, s in enumerate(sw.itertuples(index=False)):
@@ -583,8 +595,8 @@ def _my_lineup(sd: data.SlateData, key: str, label: str, now=None) -> None:
     t = st.columns([3, 1, 4], vertical_alignment="bottom")
     start = t[0].selectbox("Start from", ["Blank lineup"] + labels, index=1 + keys.index(key), key="nba_builder_start")
     if t[1].button("Load", width="stretch", key="nba_builder_load"):
-        st.session_state.nba_my_ids = ([None] * N_SLOTS if start == "Blank lineup"
-                                       else _rec(sd, keys[labels.index(start)]).dk_id.astype(int).tolist())
+        _set_mine([None] * N_SLOTS if start == "Blank lineup"
+                  else _rec(sd, keys[labels.index(start)]).dk_id.astype(int).tolist())
         st.session_state.pop("nba_focus_slot", None)
         st.rerun()
 
@@ -619,7 +631,7 @@ def _my_lineup(sd: data.SlateData, key: str, label: str, now=None) -> None:
         value = getattr(res, "lineup", None)
     new, st.session_state.nba_lb_seen = apply_builder_value(value, st.session_state.get("nba_lb_seen"), ids)
     if new is not None:
-        st.session_state.nba_my_ids = new
+        _set_mine(new)
         st.rerun()
 
     if status["valid"]:
@@ -646,8 +658,9 @@ def _my_repick(sd: data.SlateData, key: str, ids, now) -> None:
         st.rerun()
     new = _repick_button(sd, key, ids, now, f"nba_repick_btn_mine_{key}")
     if new is not None:
+        new["before"] = rp["before"] if rp is not None else new["before"]     # Back restores his own lineup
         st.session_state[store] = new
-        st.session_state.nba_my_ids = list(new["ids"])
+        _set_mine(new["ids"])
         st.session_state.pop("nba_focus_slot", None)
         st.rerun()
 
@@ -660,17 +673,20 @@ def _tweak(sd: data.SlateData, key: str, label: str, now=None) -> None:
         st.caption("⏱ = game started. Those players can only be locked in; the rebuild keeps the started players "
                    "of the lineup on screen in their slots and re-picks the rest.")
     pool = sd.pool.sort_values("salary", ascending=False, kind="stable")
-    all_names = {player_label(r, started=started): int(r["dk_id"]) for _, r in pool.iterrows()}
+    # options are dk_ids (labels via format_func) so a selection survives its label gaining ⏱ at tip-off
+    name_of = {int(r["dk_id"]): player_label(r, started=started) for _, r in pool.iterrows()}
     playable = dict(zip(sd.pool["dk_id"].astype(int), sd.pool["playable"].astype(bool)))
-    play_names = {n: i for n, i in all_names.items() if playable.get(i, False) and i not in started}
+    play_ids = [i for i in name_of if playable.get(i, False) and i not in started]
     c = st.columns(2)
-    locks = [all_names[n] for n in c[0].multiselect("🔒 Lock players (must be in the lineup)", list(all_names),
-                                                    key="nba_locks")]
-    excl = [play_names[n] for n in c[1].multiselect("✖ Exclude players", list(play_names), key="nba_excludes")]
+    locks = [int(i) for i in c[0].multiselect("🔒 Lock players (must be in the lineup)", list(name_of),
+                                              format_func=name_of.get, key="nba_locks")]
+    excl = [int(i) for i in c[1].multiselect("✖ Exclude players", play_ids, format_func=name_of.get,
+                                             key="nba_excludes")]
     if st.button(f"🔁 Rebuild {label} lineup with my choices", disabled=not (locks or excl), key="nba_rebuild"):
         try:
             with st.spinner("Building…"):
-                base = on_screen_lineup(sd, key, st.session_state.get("nba_my_ids")) if started else None
+                base = (on_screen_lineup(sd, key, st.session_state.get("nba_my_ids"),
+                                         bool(st.session_state.get("nba_my_sent"))) if started else None)
                 ids, metric, warns = rebuild(sd, key, locks, excl, now=now, base=base)
             st.session_state.nba_rebuilt = {"dg": sd.dg, "key": key, "ids": ids, "metric": metric, "warnings": warns}
         except InfeasibleError as e:
