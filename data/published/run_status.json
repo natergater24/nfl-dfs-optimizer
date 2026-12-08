@@ -1,23 +1,43 @@
 {
-  "stage": "tuesday",
-  "started": "2026-12-08T09:00:18",
-  "finished": "2026-12-08T09:00:24",
+  "stage": "refresh",
+  "started": "2026-12-08T14:04:59",
+  "finished": "2026-12-08T14:10:55",
   "ok": true,
   "steps": [
     {
       "name": "salaries",
-      "started": "2026-12-08T09:00:18",
-      "finished": "2026-12-08T09:00:20",
+      "started": "2026-12-08T14:04:59",
+      "finished": "2026-12-08T14:05:01",
       "ok": true,
       "message": "624 players, 12 games (draftkings)"
     },
     {
-      "name": "stats",
-      "started": "2026-12-08T09:00:20",
-      "finished": "2026-12-08T09:00:24",
+      "name": "stats_if_missing",
+      "started": "2026-12-08T14:05:01",
+      "finished": "2026-12-08T14:05:01",
       "ok": true,
-      "message": "22341 player-weeks through 2026 week 13; model fit on 2018 team-games; actual points filled for 2054 player-slates"
+      "message": "skipped: stats current through 2026 week 13"
+    },
+    {
+      "name": "vegas_if_stale",
+      "started": "2026-12-08T14:05:01",
+      "finished": "2026-12-08T14:05:01",
+      "ok": true,
+      "message": "15 games with lines; Odds API requests remaining: 464"
+    },
+    {
+      "name": "build",
+      "started": "2026-12-08T14:05:01",
+      "finished": "2026-12-08T14:08:32",
+      "ok": true,
+      "message": "9 contest types built; name match rate 85%; unmatched: AJ Henning, Adam Randall, Ahmani Marshall, Al-Jay Henderson, Antwane Wells Jr., Ben Mann, Brady Boyd, CJ Dippre, Caden Prieskorn, Cameron Ross"
+    },
+    {
+      "name": "other_slates",
+      "started": "2026-12-08T14:08:32",
+      "finished": "2026-12-08T14:10:55",
+      "ok": true,
+      "message": "3 of 3 other slate(s) built: Thu-Mon, Sun-Mon, Early Only"
     }
-  ],
-  "publish": "published to GitHub"
+  ]
 }
