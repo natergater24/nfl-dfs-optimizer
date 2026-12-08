@@ -100,7 +100,14 @@ Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA p
   injuries and Vegas lines, builds the lineups, and publishes them to your phone. On days with no NBA slate
   nothing runs. Keep the Mac plugged in, or at least with the lid open, at those times. These times follow the Mac's clock,
   so set the Mac to Eastern time.
-- **Slate picker:** the page opens on the next slate that hasn't started. Choose Main, Night or Late Night.
+- **Slate picker:** the page opens on the slate that still has games to play (the earliest one whose first game
+  hasn't tipped; once everything has started, the latest one that still has a game left). Choose Main, Night or
+  Late Night. After a slate's first game starts, DraftKings drops it from its lobby, but the app keeps it for the
+  rest of the day so you can still use it.
+- **Games list:** each slate shows its games as tip time · matchup · total · spread. Games that have already started
+  are grayed out.
+- **Refresh warning:** if a game tipped off after the lineups were built, you see "⚠ Built before X tipped off"
+  with the tip time. Click **⟳ Refresh NBA now** (on the Mac) for the latest news.
 - **⭐ Recommended:** the best lineup for the slate, with swap suggestions. ▲ means the swap scores better,
   ▼ means it scores worse. Click **Download** to get the CSV for DraftKings.
 - **🛠 My Lineup:** build your own. Slots are PG, SG, SF, PF, C, **G** (a PG or SG), **F** (an SF or PF) and
@@ -109,8 +116,20 @@ Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA p
 - **Injuries:** players listed Out are left out. Questionable / Game-Time Decision players are flagged. If you
   lock a player who is Out, your lock wins and the page shows a ⚠.
 - **Late news:** on the Mac, click **⟳ Refresh NBA now**.
-- **Not built yet:** graying out games that already started, a warning when lineups predate a tip-off, and a late
-  swap (planned as phase 2), and NBA results tracking (phase 3).
+- **🔄 Re-pick open games** (late swap): once some games on the slate have started, a button appears on
+  ⭐ Recommended, 🛠 My Lineup and 🔁 Tweak & Rebuild. It rebuilds the lineup around what already happened.
+  - Players in games that have started stay in their slots and are marked **⏱**. Only spots whose game hasn't
+    tipped can change.
+  - Players who are Doubtful, Out or on IR are never suggested.
+  - The new lineup may cost less than the app's usual **$49,000** minimum, because DraftKings has no minimum.
+    When that happens the page says so.
+  - **↩ Back to the original** puts the first lineup back. **Download** always uses the lineup you are looking at.
+  - One-player swap suggestions after tip-off skip started players, and are hidden while a re-pick is showing.
+  - Injury backups after tip-off never involve players whose game has started.
+- **Matching your real DraftKings entry:** send your actual lineup to 🛠 My Lineup, and the re-pick starts from
+  it. Or, on 🔁 Tweak & Rebuild, lock the ⏱ players you really have. Started players can be locked but not excluded
+  (they are already in the books).
+- **Not built yet:** NBA results tracking (phase 3).
 
 ## 🩹 Injuries
 Works the same on the 🏈 NFL and 🏀 NBA pages.

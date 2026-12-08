@@ -138,4 +138,4 @@ players he can still change.
   main slate tipped.
 
 
-> **Update 2026-12-08:** Phase 1 is live: builds at 2:00 PM and 6:30 PM ET via the `nba_afternoon` / `nba_evening` LaunchAgents (installed). Phase 2 (graying started games, refresh warning, late swap) is planned in `docs/superpowers/plans/2026-10-25-nba-phase2.md` but not built. Phase 3 (NBA My Results) is not built.
+> **Update 2026-12-08:** Phase 1 is live: builds at 2:00 PM and 6:30 PM ET via the `nba_afternoon` / `nba_evening` LaunchAgents (installed). Phase 2 (graying started games, refresh warning, late swap) is built on branch nba-phase2 (plan `docs/superpowers/plans/2026-10-25-nba-phase2.md`, Tasks 1–4); live-night check pending. Phase 3 (NBA My Results) is not built.
