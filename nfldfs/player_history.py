@@ -131,7 +131,8 @@ def search(pw: pd.DataFrame, entries: pd.DataFrame, name: str, mine_only: bool =
             if pid:
                 played.setdefault((str(e["slate_date"]), int(pid)), []).append(_entry_label(e))
     table = pd.DataFrame([{
-        "Slate": r.slate_date, "Matchup": f"vs {r.opp} · {r.mu_label}", "Salary": r.salary, "Projected": r.median,
+        "Slate": r.slate_date, "Matchup": f"vs {r.opp}" + (f" · {r.mu_label}" if r.mu_label else ""),
+        "Salary": r.salary, "Projected": r.median,
         "Actual": r.actual_pts, "+/−": (r.actual_pts - r.median) if not pd.isna(r.actual_pts) else np.nan,
         "Own est.": r.own_pct, "Own actual": r.actual_own,
         "My entry": "; ".join(played.get((r.slate_date, int(r.dk_id)), [])) or "—", "mu_color": r.mu_color}

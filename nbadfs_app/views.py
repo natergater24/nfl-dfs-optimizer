@@ -417,6 +417,8 @@ def render() -> None:
                                                      else " — click ⟳ Refresh NBA now in the sidebar."))
         _status_messages(run_status, hosted)
         st.caption(f"Next automatic build: {ui.format_refresh(next_build(now))}")
+        st.subheader("📒 My Results")                   # results stay viewable on off days and before a build
+        _results(hosted, now)
         return
 
     labels = [data.slate_label(s) for s in published]

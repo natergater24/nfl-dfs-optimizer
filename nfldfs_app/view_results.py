@@ -225,12 +225,20 @@ def render(d, hosted: bool, profile: ResultsProfile = NFL_PROFILE) -> None:
     render_frames(d.entries, d.player_weeks, hosted, profile)
 
 
-def render_frames(e: pd.DataFrame, pw: pd.DataFrame, hosted: bool, profile: ResultsProfile = NFL_PROFILE) -> None:
+def render_frames(e: pd.DataFrame, pw: pd.DataFrame, hosted: bool, profile: ResultsProfile | None = None) -> None:
+    """The My Results screen from entry and player-history frames; no profile = NFL with today's season."""
+    _render(e, pw, hosted, profile if profile is not None else nfl_profile())
+
+
+def _render(e: pd.DataFrame, pw: pd.DataFrame, hosted: bool, profile: ResultsProfile) -> None:
     kp, ss = profile.key_prefix, st.session_state
     seasons = sorted({profile.season_of(s) for s in e["slate_date"]} | {profile.current_season}, reverse=True)
     if e.empty:
         st.info(profile.empty_text + ("" if hosted else " You can also add one by hand below."))
     slates = profile.slate_of(e) if profile.slate_of is not None and len(e) else None
+    slate_options = [ALL_SLATES] + (sorted(set(slates)) if slates is not None else [])
+    if profile.slate_of is not None and ss.get(f"{kp}res_slate", ALL_SLATES) not in slate_options:
+        ss[f"{kp}res_slate"] = ALL_SLATES                   # a slate that's gone from the files since the last run
     season = ss.get(f"{kp}res_season", seasons[0])
     _totals(_filter(e, profile, season, ss.get(f"{kp}res_type", "all"), ss.get(f"{kp}res_source", SOURCES[0]),
                     ss.get(f"{kp}res_slate", ALL_SLATES), slates) if len(e) else e, profile.types)
@@ -242,8 +250,7 @@ def render_frames(e: pd.DataFrame, pw: pd.DataFrame, hosted: bool, profile: Resu
                               format_func=lambda k: "All types" if k == "all" else ent.type_label(k, profile.types))
     slate, rest = ALL_SLATES, c[2:]
     if profile.slate_of is not None:
-        names = sorted(set(slates)) if slates is not None else []
-        slate = c[2].selectbox("Slate", [ALL_SLATES] + names, key=f"{kp}res_slate")
+        slate = c[2].selectbox("Slate", slate_options, key=f"{kp}res_slate")
         rest = c[3:]
     source = rest[0].selectbox("Lineup source", SOURCES, key=f"{kp}res_source")
     if not hosted:

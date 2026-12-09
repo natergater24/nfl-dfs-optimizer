@@ -1138,3 +1138,51 @@ def test_nba_add_entry_writes_nba_file(monkeypatch, tmp_path, nba_pub):
     saved = ent.load_entries(root / "history" / "nba" / "entries.parquet")
     assert list(saved.contest_name) == ["NBA $5 Hand Entry"]
     assert not nfl_hist.exists()
+
+
+@pytest.mark.parametrize("hosted", ["1", "0"])
+@pytest.mark.parametrize("slates", [[], None])
+def test_nba_results_reachable_without_published_slate(monkeypatch, tmp_path, nba_pub, hosted, slates):
+    e, c = _three_entries(nba_pub)
+    root = _results_root(tmp_path, nba_pub, e, c)
+    if slates is None:
+        import shutil
+        shutil.rmtree(root / "published" / "nba")                  # before the first build: no nba/ folder
+    else:
+        (root / "published" / "nba" / "slates.json").write_text(json.dumps(slates))
+    at = _results_app(monkeypatch, root, hosted)
+    assert not at.exception
+    assert any("My Results" in s.value for s in at.subheader)
+    assert _entries_metric(at) == ["3"]
+    assert len([x for x in at.expander if "Contest n" in x.label]) == 3
+    if slates == []:
+        assert any("No NBA slate today" in i.value for i in at.info)
+    else:
+        assert any("No NBA lineups built yet" in w.value for w in at.warning)
+
+
+def test_nba_results_stale_slate_choice_resets(monkeypatch, tmp_path, nba_pub):
+    e, c = _three_entries(nba_pub)
+    root = _results_root(tmp_path, nba_pub, e, c)
+    at = _results_app(monkeypatch, root, "1")
+    at.selectbox(key="nba_res_slate").set_value("Early").run()
+    assert _entries_metric(at) == ["1"]
+    path = root / "history" / "nba" / "contests.parquet"           # the Early contest leaves the map
+    c[c.slate_name != "Early"].to_parquet(path, index=False)
+    import os
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 5))
+    at.run()
+    assert not at.exception
+    assert at.selectbox(key="nba_res_slate").value == "All slates"
+    assert _entries_metric(at) == ["3"]
+
+
+def test_render_frames_default_profile_is_fresh(monkeypatch):
+    import dataclasses
+    from nfldfs_app import view_results
+    seen = []
+    monkeypatch.setattr(view_results, "_render", lambda e, pw, hosted, profile: seen.append(profile))
+    monkeypatch.setattr(view_results, "NFL_PROFILE", dataclasses.replace(
+        view_results.NFL_PROFILE, current_season="1999"))
+    view_results.render_frames(pd.DataFrame(), pd.DataFrame(), True)
+    assert seen[0].current_season != "1999" and seen[0].key_prefix == ""
