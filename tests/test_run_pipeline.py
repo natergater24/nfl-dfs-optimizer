@@ -1562,3 +1562,30 @@ def test_second_nba_slate_same_day_keeps_first_slates_player_days(tmp_path, monk
     assert msg.startswith("imported 1 file(s): NBA 2026-12-08 (100% matched)")
     pw = pd.read_parquet(tmp_path / "history" / "nba" / "player_days.parquet")
     assert len(pw) == 2 * len(main) and pw["actual_pts"].notna().all()
+
+
+def test_nba_archive_error_never_blocks_nfl_import(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: None)
+    _snapshot_file(tmp_path)
+    def denied(*a, **k):
+        raise PermissionError("archive unreadable")
+    monkeypatch.setattr(run_pipeline.nba_results, "archived_candidates", denied)
+    z = _standings_zip(tmp_path / "Downloads" / "contest-standings-1.zip")
+    _monday(z)
+    msg = run_pipeline.step_results(dt.date(2026, 10, 19), SimpleNamespace(results_file=None))
+    assert msg.startswith("imported 1 file(s) for the 2026-10-18 slate (contest-standings-1.zip (100% matched))")
+    assert (tmp_path / "raw" / "standings" / z.name).exists() and (tmp_path / "history" / "results.parquet").exists()
+    assert not (tmp_path / "history" / "nba").exists()
+
+
+def test_no_slate_at_all_when_nba_archive_unreadable(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    nba_config.ARCHIVE_NBA.mkdir(parents=True)
+    (nba_config.ARCHIVE_NBA / f"{NBA_RES_DAY}_{NBA_RES_DG}_pool.parquet").write_bytes(b"not parquet")
+    z = _standings_zip(tmp_path / "Downloads" / "contest-standings-1.zip")
+    ts = dt.datetime(2026, 12, 9, 9, 0).timestamp()
+    os.utime(z, (ts, ts))
+    with pytest.raises(RuntimeError, match="No built slate on or before 2026-12-09 .* results can only be imported"):
+        run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert (tmp_path / "raw" / "standings" / "skipped" / z.name).exists()

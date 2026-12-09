@@ -523,20 +523,31 @@ def _route_standings(f: Path, today):
     downloaded = dt.date.fromtimestamp(f.stat().st_mtime)
     as_of = min(today, downloaded)
     snap = results.latest_slate_snapshot(config.SLATES, as_of)
-    nba_cands = nba_results.archived_candidates(nba_config.ARCHIVE_NBA, as_of)
+    no_slate = RuntimeError(f"No built slate on or before {as_of} to match {f.name} to — "
+                            "results can only be imported for slates this app built.")
+    try:
+        nba_cands = nba_results.archived_candidates(nba_config.ARCHIVE_NBA, as_of)
+    except Exception:
+        log.exception("NBA archive lookup failed; treating %s as having no NBA candidate", f)
+        nba_cands = []
     if snap is None and not nba_cands:
-        raise RuntimeError(f"No built slate on or before {as_of} to match {f.name} to — "
-                           "results can only be imported for slates this app built.")
+        raise no_slate
     standings = results.read_standings(f)
     nfl = nba = None
     if snap is not None:
         snap_df = pd.read_parquet(snap)
         nfl = ("NFL", snap, snap_df, standings, results.match_share(standings, snap_df))
-    pick = nba_results.pick_slate(standings, nba_cands)
-    if pick is not None:
-        slate_date, dg, share = pick
-        pool = pd.read_parquet(nba_config.ARCHIVE_NBA / f"{slate_date}_{dg}_pool.parquet")
-        nba = ("NBA", (slate_date, dg), pool, standings, share)
+    try:                                      # an NBA archive problem must never block an NFL import
+        pick = nba_results.pick_slate(standings, nba_cands)
+        if pick is not None:
+            slate_date, dg, share = pick
+            pool = pd.read_parquet(nba_config.ARCHIVE_NBA / f"{slate_date}_{dg}_pool.parquet")
+            nba = ("NBA", (slate_date, dg), pool, standings, share)
+    except Exception:
+        log.exception("NBA slate matching for %s failed; treating it as having no NBA candidate", f)
+        nba = None
+    if nfl is None and nba is None:
+        raise no_slate
     best = max((c for c in (nfl, nba) if c is not None), key=lambda c: c[4])     # NFL first: it wins a tie
     if best[4] >= results.MIN_STANDINGS_MATCH:
         return best
