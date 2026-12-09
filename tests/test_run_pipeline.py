@@ -1251,3 +1251,94 @@ def test_new_day_starts_fresh(nba_env, monkeypatch):
     assert json.loads((tmp_path / "processed" / "nba" / "slates.json").read_text()) == []
     assert json.loads((nba / "slates.json").read_text()) == []
     assert not (nba / "155547").exists() and not (nba / "155553").exists()
+
+
+# ── NBA archive + contest map ──────────────────────────────────────────────────────────────────────────────
+def _stamp_builds(monkeypatch, offsets_h):
+    """Each build is stamped `offsets_h.pop(0)` hours after the slate's first tip and gets distinct lineup ranks."""
+    import datetime as _dt
+    import nbadfs.build as nb
+    inner = nb.build_slate
+    n = {"i": 0}
+
+    def wrapped(*a, **k):
+        res = inner(*a, **k)
+        first = min(_dt.datetime.fromisoformat(g["tip"]) for g in res["meta"]["games"])
+        at = (first + _dt.timedelta(hours=offsets_h[n["i"]])).replace(tzinfo=run_pipeline.nba_vegas.ET)
+        res["meta"]["built_at_utc"] = at.astimezone(_dt.timezone.utc).isoformat(timespec="seconds")
+        res["lineups"] = res["lineups"].assign(rank=res["lineups"]["rank"] + 100 * n["i"])   # distinct lineups
+        n["i"] += 1
+        return res
+    monkeypatch.setattr(nb, "build_slate", wrapped)
+
+
+def _run_nba():
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+
+
+def test_nba_build_archives_lineups_and_pool(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    monkeypatch.setattr(nba_config, "ARCHIVE_NBA", tmp_path / "archive")
+    _one_slate(monkeypatch)
+    _stamp_builds(monkeypatch, [-5, -3])
+    _run_nba()
+    first_pool = pd.read_parquet(tmp_path / "archive" / f"{NBA_DAY}_155547_pool.parquet")
+    _run_nba()
+    lin = pd.read_parquet(tmp_path / "archive" / f"{NBA_DAY}_155547_lineups.parquet")
+    assert lin["built_at"].nunique() == 2
+    assert (tmp_path / "archive" / f"{NBA_DAY}_155547_pool.parquet").exists()
+    meta = json.loads((tmp_path / "archive" / f"{NBA_DAY}_155547_meta.json").read_text())
+    assert meta["slate_date"] == NBA_DAY and meta["draft_group_id"] == 155547 and set(meta) == {
+        "slate_date", "draft_group_id", "name", "start"}
+    assert len(first_pool)
+
+
+def test_nba_post_tip_build_keeps_pre_tip_pool(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    monkeypatch.setattr(nba_config, "ARCHIVE_NBA", tmp_path / "archive")
+    _one_slate(monkeypatch)
+    _stamp_builds(monkeypatch, [-5, -3, 1])
+    _run_nba()
+    _run_nba()
+    pool_p = tmp_path / "archive" / f"{NBA_DAY}_155547_pool.parquet"
+    before = pool_p.read_bytes()
+    pool_p.write_bytes(before)
+    mt = pool_p.stat().st_mtime_ns
+    _run_nba()
+    assert pool_p.stat().st_mtime_ns == mt and pool_p.read_bytes() == before
+    lin = pd.read_parquet(tmp_path / "archive" / f"{NBA_DAY}_155547_lineups.parquet")
+    assert lin["built_at"].nunique() == 3
+
+
+def test_nba_archive_prunes_old_days(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    arch = tmp_path / "archive"
+    monkeypatch.setattr(nba_config, "ARCHIVE_NBA", arch)
+    _one_slate(monkeypatch)
+    arch.mkdir(parents=True)
+    day = dt.date.fromisoformat(NBA_DAY)
+    old = arch / f"{(day - dt.timedelta(days=61)).isoformat()}_1_pool.parquet"
+    keep = arch / f"{(day - dt.timedelta(days=59)).isoformat()}_1_pool.parquet"
+    old.write_bytes(b"x")
+    keep.write_bytes(b"x")
+    _run_nba()
+    assert not old.exists() and keep.exists()
+
+
+def test_nba_salaries_saves_contest_slate_map(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    hist = tmp_path / "history" / "nba"
+    monkeypatch.setattr(nba_config, "HISTORY_NBA", hist)
+    monkeypatch.setattr(nba_config, "ARCHIVE_NBA", tmp_path / "archive")
+    lobby = json.loads((FIXD / "nba_lobby_sample.json").read_text())
+    lobby["Contests"] = [{"id": 9001, "dg": 155547, "n": "NBA $5 Double Up", "a": 5, "m": 1},
+                         {"id": 9002, "dg": 155553, "n": "NBA Night Special", "a": 20, "m": 3}]
+    monkeypatch.setattr(run_pipeline.nba_dk, "fetch_lobby", lambda: lobby)
+    monkeypatch.setitem(run_pipeline.STEP_FUNCS, "nba_build", lambda t, a: "stub")
+    _run_nba()
+    _run_nba()
+    df = pd.read_parquet(hist / "contests.parquet")
+    assert list(df.columns) == ["contest_id", "draft_group_id", "slate_date", "slate_name", "contest_name", "entry_fee"]
+    assert sorted(df.contest_id) == ["9001", "9002"]
+    row = df[df.contest_id == "9002"].iloc[0]
+    assert row.slate_name == "Night" and row.slate_date == NBA_DAY and row.entry_fee == 20 and row.draft_group_id == 155553

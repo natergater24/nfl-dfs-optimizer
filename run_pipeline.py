@@ -596,7 +596,8 @@ def _nba_merge_slates(lobby_slates: list[dict], day: dt.date) -> list[dict]:
 def step_nba_salaries(today, args) -> str:
     day = _nba_today(args, today)
     _NBA_RUN["idle_off_day"] = False
-    slates = _nba_merge_slates(nba_dk.classic_slates(nba_dk.fetch_lobby(), day), day)
+    lobby = nba_dk.fetch_lobby()
+    slates = _nba_merge_slates(nba_dk.classic_slates(lobby, day), day)
     warnings, ok = "", []
     for s in slates:
         try:       # by draft-group id: DraftKings still serves a started slate's CSV after dropping it from the lobby
@@ -606,6 +607,11 @@ def step_nba_salaries(today, args) -> str:
             s["downloaded"] = False               # stays listed (published false) so the app knows it exists
             warnings += f"; WARNING: {s['name']} salaries not downloaded ({type(e).__name__})"
     atomic_write_text(nba_config.PROCESSED_NBA / "slates.json", json.dumps(slates, indent=2))
+    try:
+        _nba_save_contests(lobby, slates, day)
+    except Exception as e:  # noqa: BLE001 - the contest map is a bonus; never fail the step for it
+        log.exception("NBA contest map not saved")
+        warnings += f"; WARNING: contest map not saved ({type(e).__name__})"
     if not slates:
         pub = nba_config.PUBLISHED_NBA / "slates.json"
         _NBA_RUN["idle_off_day"] = pub.exists() and pub.read_text().strip() in ("[]", "")
@@ -615,6 +621,58 @@ def step_nba_salaries(today, args) -> str:
         raise RuntimeError("no NBA salary file could be downloaded" + warnings)
     return (f"{len(slates)} NBA Classic slate(s): " + ", ".join(f"{s['name']} ({s['games']} games)" for s in slates)
             + warnings)
+
+
+def _nba_save_contests(lobby: dict, slates: list[dict], day: dt.date) -> None:
+    """Append today's lobby contests (public data only) to history/nba/contests.parquet, keyed by contest_id."""
+    frames = []
+    for s in slates:
+        c = dk_salaries.lobby_contests(lobby, s["draft_group_id"])
+        if len(c):
+            frames.append(pd.DataFrame({
+                "contest_id": c["contest_id"].astype(str), "draft_group_id": int(s["draft_group_id"]),
+                "slate_date": day.isoformat(), "slate_name": s["name"],
+                "contest_name": c["contest_name"], "entry_fee": c["entry_fee"]}))
+    if not frames:
+        return
+    path = nba_config.HISTORY_NBA / "contests.parquet"
+    new = pd.concat(frames, ignore_index=True)
+    cur = pd.read_parquet(path) if path.exists() else None
+    merged = new if cur is None or not len(cur) else pd.concat([cur, new], ignore_index=True)
+    atomic_write_parquet(merged.drop_duplicates("contest_id", keep="last").reset_index(drop=True), path)
+
+
+def _nba_archive_build(res: dict, day: dt.date, dg) -> None:
+    """Keep this build's lineups (appended) and pool (until the first tip) so a later contest import can be matched."""
+    meta = res["meta"]
+    root = nba_config.ARCHIVE_NBA
+    stem = f"{day.isoformat()}_{dg}"
+    built_at = meta["built_at_utc"]
+    _archive_lineups(res["lineups"], root / f"{stem}_lineups.parquet", built_at)
+    pool_p = root / f"{stem}_pool.parquet"
+    tips = [g["tip"] for g in meta.get("games", []) if g.get("tip")]
+    pre_tip = True
+    if tips:
+        built_et = dt.datetime.fromisoformat(built_at).astimezone(nba_vegas.ET).replace(tzinfo=None)
+        pre_tip = built_et < min(dt.datetime.fromisoformat(t) for t in tips)
+    if pre_tip or not pool_p.exists():
+        atomic_write_parquet(res["pool"], pool_p)
+    atomic_write_text(root / f"{stem}_meta.json", json.dumps(
+        {"slate_date": day.isoformat(), "draft_group_id": int(dg), "name": meta.get("name"),
+         "start": meta.get("start")}, indent=2))
+
+
+def _prune_nba_archive(day: dt.date) -> None:
+    root = nba_config.ARCHIVE_NBA
+    if not root.is_dir():
+        return
+    cutoff = day - dt.timedelta(days=nba_config.ARCHIVE_DAYS)
+    for f in root.iterdir():
+        try:
+            if dt.date.fromisoformat(f.name[:10]) < cutoff:
+                f.unlink()
+        except (ValueError, OSError):
+            continue
 
 
 def _nba_odds_path() -> Path:
@@ -717,6 +775,11 @@ def step_nba_build(today, args) -> str:
             res["meta"].update(draft_group_id=dg, name=s["name"], start=s["start"], n_games=s["games"],
                                odds_remaining=odds.get("requests_remaining"), slate_date=day.isoformat())
             nbadfs.build.write_published(res, nba_config.PUBLISHED_NBA / str(dg))
+            try:
+                _nba_archive_build(res, day, dg)
+            except Exception as exc:  # noqa: BLE001 - archiving must never fail a build
+                log.exception("NBA archive failed for %s", s["name"])
+                warnings += f"; WARNING: {s['name']} archive not saved ({type(exc).__name__})"
             flags.append({**s, "published": True})
             built += 1
         except Exception as e:
@@ -725,6 +788,10 @@ def step_nba_build(today, args) -> str:
             flags.append({**s, "published": _built_today(dg, day)})
     atomic_write_text(nba_config.PUBLISHED_NBA / "slates.json", json.dumps(flags, indent=2))
     _prune_nba_published(s["draft_group_id"] for s in slates)
+    try:
+        _prune_nba_archive(day)
+    except Exception as exc:  # noqa: BLE001
+        warnings += f"; WARNING: archive prune failed ({type(exc).__name__})"
     return f"{built} of {len(slates)} NBA slate(s) built{warnings}{inj_warn}"
 
 
