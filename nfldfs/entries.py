@@ -203,7 +203,8 @@ def read_entry_history(path, sport: str = "NFL") -> tuple[pd.DataFrame, int]:
     skipped = int((~(sports.isin(ENTRY_HISTORY_SPORTS) & classic)).sum())
     df = df[keep]
     field = pd.to_numeric(df["Contest_Entries"].str.replace(",", ""), errors="coerce")
-    names = df["Entry"].str.strip()
+    # H2H names can end in the opponent's DraftKings username; never keep it.
+    names = df["Entry"].str.strip().str.replace(r"(?i)\s+vs\.?\s+.*$", "", regex=True)
     won = _money(df["Winnings_Non_Ticket"]).fillna(0) + _money(df["Winnings_Ticket"]).fillna(0)
     has_win = _money(df["Winnings_Non_Ticket"]).notna() | _money(df["Winnings_Ticket"]).notna()
     rows = pd.DataFrame({

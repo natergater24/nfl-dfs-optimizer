@@ -126,3 +126,13 @@ def test_nba_contest_keywords():
     assert ent.guess_contest_type("NBA $5 Splash [Single Entry]") == "single_entry"
     assert ent.guess_contest_type("NBA $20K Fadeaway") == "tournament"
     assert ent.guess_contest_type("NBA $1M Mega 8's") == "large_tournament"
+
+
+def test_read_entry_history_strips_opponent_username(tmp_path):
+    nfl = '"NFL","Classic",11,"NFL $5 Head-to-Head vs. SomeUser",12,"2026-10-18 13:00:00",1,100.0,"$9.00","$0.00",2,"$5.00","$9",1\n'
+    nba = '"NBA","Classic",13,"NBA $5 Head-to-Head VS other_user1",14,"2026-10-18 19:00:00",1,100.0,"$9.00","$0.00",2,"$5.00","$9",1\n'
+    f = _file(tmp_path, nfl, nba)
+    n, _ = ent.read_entry_history(f)
+    b, _ = ent.read_entry_history(f, sport="NBA")
+    assert list(n.contest_name) == ["NFL $5 Head-to-Head"]
+    assert list(b.contest_name) == ["NBA $5 Head-to-Head"]

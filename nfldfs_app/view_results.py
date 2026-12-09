@@ -56,7 +56,7 @@ def filter_entries(e: pd.DataFrame, season: str, type_key: str, source: str, sea
     if type_key != "all":
         out = out[out["contest_type"] == type_key]
     if source == "App lineups":
-        out = out[out["lineup_source"].str.startswith(("Recommended", "Alternate"))]
+        out = out[out["lineup_source"].str.startswith(("Recommended", "Alternate", "Late-swap re-pick"))]
     elif source == "My builds":
         out = out[out["lineup_source"] == "My Lineup build"]
     return out

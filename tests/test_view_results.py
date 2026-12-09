@@ -127,3 +127,10 @@ def test_filter_entries_uses_nfl_season():
                       "contest_type": ["h2h", "h2h"], "lineup_source": ["", ""]})
     assert list(view_results.filter_entries(e, "2026", "all", "All lineups").entry_id) == ["a"]
     assert list(view_results.filter_entries(e, "2027", "all", "All lineups").entry_id) == ["b"]
+
+
+def test_filter_entries_app_lineups_includes_late_swap_repick():
+    e = pd.DataFrame({"entry_id": list("abcd"), "slate_date": ["2026-12-01"] * 4, "contest_type": ["h2h"] * 4,
+                      "lineup_source": ["Recommended #1", "Late-swap re-pick", "My Lineup build", "Not from the app"]})
+    out = view_results.filter_entries(e, "2026-27", "all", "App lineups", season_fn=lambda d: "2026-27")
+    assert list(out.entry_id) == ["a", "b"]

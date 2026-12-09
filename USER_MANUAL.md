@@ -144,8 +144,8 @@ The 🏀 NBA page has its own **📒 My Results** tab. It looks and works like t
 - **One download fills both sports.** Download your DraftKings **entry history** once (from any sport). The app
   files your NFL rows under 🏈 and your NBA rows under 🏀, with fee, winnings, place and points.
 - **Standings add the lineup.** When you download an NBA contest's standings, the app adds your lineup, your
-  actual vs. projected points, and whether it was the app's lineup. This works days later, because the app keeps
-  each NBA build for 60 days. If a file matches neither sport's slates, it is set aside and the sidebar says why.
+  actual vs. projected points, and whether it was the app's lineup. This works if you download a contest's standings
+  within a week of the games. If a file matches neither sport's slates, it is set aside and the sidebar says why.
 - **Filters:** **Season** (NBA seasons run October to June and read like "2026-27"), **Contest type**, and **Slate**
   (Main, Early, Late and so on). **Unknown slate** means the app never saw that contest in the DraftKings lobby.
 - **Lineup labels:** **Recommended …** or **Alternate …** (one of the app's lineups), **My Lineup build** and
