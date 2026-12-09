@@ -25,11 +25,13 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 import nbadfs.build
 import nbadfs.config as nba_config
 from nbadfs import dk as nba_dk
+from nbadfs import results as nba_results
 from nbadfs import stats as nba_stats
 from nbadfs import vegas as nba_vegas
 from nfldfs import (build, config, dk_salaries, entries, injuries, nfl_stats, ownership, player_history, publish,
@@ -433,25 +435,40 @@ def _file_entry_history(f: Path) -> None:
 
 
 def _import_entry_history(files: list[Path]) -> tuple[str, list[str]]:
-    """Import DraftKings entry-history files (fees, winnings, place) into entries.parquet. No username needed."""
-    path = config.HISTORY / "entries.parquet"
-    new = updated = other = 0
+    """Import DraftKings entry-history files (fees, winnings, place): NFL rows into entries.parquet, NBA rows into
+    history/nba/entries.parquet. No username needed."""
+    paths = {"NFL": config.HISTORY / "entries.parquet", "NBA": nba_config.HISTORY_NBA / "entries.parquet"}
+    counts = {sport: [0, 0] for sport in paths}            # updated, new
+    other, saw_nba = 0, False
     skipped = []
     for f in files:                           # one bad file must not block the others
         try:
             rows, ignored = entries.read_entry_history(f)
-            known = set(entries.load_entries(path)["entry_id"])
-            ids = set(rows["entry_id"])
-            entries.merge_entry_history(path, rows)
-            new, updated, other = new + len(ids - known), updated + len(ids & known), other + ignored
+            nba_rows, _ = entries.read_entry_history(f, sport="NBA")
+            for sport, r in (("NFL", rows), ("NBA", nba_rows)):
+                if sport == "NBA" and not len(r):
+                    continue                  # no NBA rows: the NBA file is not created
+                known = set(entries.load_entries(paths[sport])["entry_id"])
+                ids = set(r["entry_id"])
+                entries.merge_entry_history(paths[sport], r)
+                counts[sport][0] += len(ids & known)
+                counts[sport][1] += len(ids - known)
+            saw_nba = saw_nba or bool(len(nba_rows))
+            other += ignored
             _file_entry_history(f)
         except Exception as e:
             log.exception("entry-history file %s failed", f)
             skipped.append(f"skipped {f.name}: {type(e).__name__}: {e}")
             _set_aside(f, config.RAW / "entry_history" / "skipped")
-    msg = f"entry history: {updated} entries updated, {new} new"
+    (updated, new) = counts["NFL"]
+    if not saw_nba:                           # NFL-only files: the message is exactly as before NBA existed
+        msg = f"entry history: {updated} entries updated, {new} new"
+        if other:
+            msg += f" ({other} non-Classic rows skipped)"
+        return msg, skipped
+    msg = "entry history: " + "; ".join(f"{sport} {u} updated, {n} new" for sport, (u, n) in counts.items())
     if other:
-        msg += f" ({other} non-Classic rows skipped)"
+        msg += f" ({other} other row{'' if other == 1 else 's'} skipped)"
     return msg, skipped
 
 
@@ -488,24 +505,83 @@ class _StandingsProblem(Exception):
         self.msg, self.skipped = msg, skipped
 
 
+def _nba_slate_name(slate_date: str, dg) -> str:
+    try:
+        meta = json.loads((nba_config.ARCHIVE_NBA / f"{slate_date}_{dg}_meta.json").read_text())
+        return str(meta.get("name") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+def _nba_label(slate_date: str, dg) -> str:
+    return " ".join(x for x in ("NBA", slate_date, _nba_slate_name(slate_date, dg)) if x)
+
+
+def _route_standings(f: Path, today):
+    """("NFL", snap_path, snap_df, standings, share) or ("NBA", (slate_date, dg), pool, standings, share) for the
+    best-matching built slate; raises when neither clears MIN_STANDINGS_MATCH."""
+    downloaded = dt.date.fromtimestamp(f.stat().st_mtime)
+    as_of = min(today, downloaded)
+    snap = results.latest_slate_snapshot(config.SLATES, as_of)
+    no_slate = RuntimeError(f"No built slate on or before {as_of} to match {f.name} to — "
+                            "results can only be imported for slates this app built.")
+    try:
+        nba_cands = nba_results.archived_candidates(nba_config.ARCHIVE_NBA, as_of)
+    except Exception:
+        log.exception("NBA archive lookup failed; treating %s as having no NBA candidate", f)
+        nba_cands = []
+    if snap is None and not nba_cands:
+        raise no_slate
+    standings = results.read_standings(f)
+    nfl = nba = None
+    if snap is not None:
+        snap_df = pd.read_parquet(snap)
+        nfl = ("NFL", snap, snap_df, standings, results.match_share(standings, snap_df))
+    try:                                      # an NBA archive problem must never block an NFL import
+        pick = nba_results.pick_slate(standings, nba_cands)
+        if pick is not None:
+            slate_date, dg, share = pick
+            pool = pd.read_parquet(nba_config.ARCHIVE_NBA / f"{slate_date}_{dg}_pool.parquet")
+            nba = ("NBA", (slate_date, dg), pool, standings, share)
+    except Exception:
+        log.exception("NBA slate matching for %s failed; treating it as having no NBA candidate", f)
+        nba = None
+    if nfl is None and nba is None:
+        raise no_slate
+    best = max((c for c in (nfl, nba) if c is not None), key=lambda c: c[4])     # NFL first: it wins a tie
+    if best[4] >= results.MIN_STANDINGS_MATCH:
+        return best
+    if best[0] == "NFL":
+        label = f"NFL {results.snapshot_key(best[1])[0]}"
+    else:
+        label = _nba_label(*best[1])
+    raise _NoSlateMatch(f"only {best[4]:.0%} of its players are on a slate this app built (wrong contest?) — "
+                        f"best match: {label} {best[4]:.0%}")
+
+
+class _NoSlateMatch(Exception):
+    pass
+
+
 def _import_standings(files: list[Path], today, done: Path) -> str:
     done.mkdir(parents=True, exist_ok=True)
-    hist, slates, imported, skipped, entry_notes = None, [], [], [], []
+    hist, slates, imported, nba_imported, skipped, entry_notes = None, [], [], [], [], []
     for f in files:                           # one bad file must not block the others
         try:
-            downloaded = dt.date.fromtimestamp(f.stat().st_mtime)
-            snap = results.latest_slate_snapshot(config.SLATES, min(today, downloaded))
-            if snap is None:
-                raise RuntimeError(f"No built slate on or before {min(today, downloaded)} to match {f.name} to — "
-                                   "results can only be imported for slates this app built.")
-            slate_date, dg = results.snapshot_key(snap)
-            standings, snap_df = results.read_standings(f), pd.read_parquet(snap)
-            share = results.match_share(standings, snap_df)
-            if share < results.MIN_STANDINGS_MATCH:
-                skipped.append(f"skipped {f.name}: only {share:.0%} of its players are on the {slate_date} slate "
-                               "(wrong contest?)")
+            try:
+                sport, key, df, standings, share = _route_standings(f, today)
+            except _NoSlateMatch as e:
+                skipped.append(f"skipped {f.name}: {e}")
                 _set_aside(f, done / "skipped")
                 continue
+            if sport == "NBA":
+                slate_date, dg = key
+                entry_notes += _import_nba_standings(f, df, standings, slate_date, dg)
+                shutil.move(str(f), str(done / f.name))
+                nba_imported.append(f"{_nba_label(slate_date, dg)} ({share:.0%} matched)")
+                continue
+            snap_df = df
+            slate_date, dg = results.snapshot_key(key)
             matched = results.match_to_slate(standings, snap_df, slate_date, dg)
             hist = results.append_history(config.HISTORY / "results.parquet", matched)
             try:
@@ -526,7 +602,7 @@ def _import_standings(files: list[Path], today, done: Path) -> str:
             log.exception("results file %s failed", f)
             skipped.append(f"skipped {f.name}: {type(e).__name__}: {e}")
             _set_aside(f, done / "skipped")
-    msg = f"imported {len(imported)} file(s)"
+    msg = f"imported {len(imported) + len(nba_imported)} file(s)"
     if hist is not None:
         card = results.report_card(hist)
         atomic_write_text(config.PUBLISHED / "report_card.json", json.dumps(card, indent=2))
@@ -535,11 +611,82 @@ def _import_standings(files: list[Path], today, done: Path) -> str:
             atomic_write_text(config.PROCESSED / "ownership_model.json", json.dumps(model, indent=2))
         msg += (f" for the {', '.join(sorted(set(slates)))} slate ({', '.join(imported)}); "
                 f"{card['weeks']} week(s) of results" + ("; ownership model updated" if model else ""))
+    if nba_imported:
+        msg += ("; " if hist is not None else ": ") + ", ".join(nba_imported)
     if entry_notes:
         msg += "; " + "; ".join(sorted(set(entry_notes)))
     if skipped:
         raise _StandingsProblem(msg, skipped)
     return msg
+
+
+def _import_nba_standings(f: Path, pool: pd.DataFrame, standings: pd.DataFrame, slate_date: str, dg) -> list[str]:
+    """NBA standings → history/nba/player_days.parquet (projections + actuals) and your NBA entries. Never touches
+    the NFL results, report card or ownership model."""
+    notes = []
+    try:
+        path = nba_config.HISTORY_NBA / "player_days.parquet"
+        rows = nba_results.player_day_rows(pool, slate_date)
+        cur = player_history.load(path)
+        # another slate on the same date (e.g. Night next to Main) keeps its rows: dk_ids differ per draft group
+        same_day = cur[(cur["slate_date"] == str(slate_date)) & ~cur["dk_id"].isin(rows["dk_id"])]
+        player_history.upsert_slate(path, pd.concat([same_day, rows], ignore_index=True) if len(same_day) else rows)
+        player_history.set_actuals(path, slate_date, nba_results.standings_actuals(standings, pool))
+    except Exception as e:
+        log.exception("NBA player history for %s failed", f)
+        notes.append(f"WARNING: actual points not saved to NBA player history ({type(e).__name__})")
+    try:
+        notes.append(_import_my_nba_entries(f, pool, slate_date, dg))
+    except Exception as e:
+        log.exception("reading your NBA entries from %s failed", f)
+        notes.append(f"entries not read ({type(e).__name__})")
+    return notes
+
+
+def _nba_my_builds(slate_date: str, dg):
+    """This slate's NBA My Lineup / re-pick builds; a missing file or one without slate columns counts as none."""
+    path = nba_config.PROCESSED_NBA / "my_builds.parquet"
+    if not path.exists():
+        return None
+    mb = pd.read_parquet(path)
+    if not {"slate_date", "draft_group_id", "kind", "players"} <= set(mb.columns):
+        return None
+    keep = (mb["slate_date"].astype(str) == str(slate_date)) & \
+        (pd.to_numeric(mb["draft_group_id"], errors="coerce") == int(dg))
+    return mb[keep].reset_index(drop=True)
+
+
+def _nba_save_contest_slate(cid: str, slate_date: str, dg) -> dict | None:
+    """Record contest → slate in history/nba/contests.parquet (keeping any lobby name/fee); returns the row."""
+    if not cid:
+        return None
+    path = nba_config.HISTORY_NBA / "contests.parquet"
+    cur = pd.read_parquet(path) if path.exists() else pd.DataFrame(
+        columns=["contest_id", "draft_group_id", "slate_date", "slate_name", "contest_name", "entry_fee"])
+    hit = cur["contest_id"].astype(str) == cid
+    row = cur[hit].iloc[0].to_dict() if hit.any() else {"contest_id": cid, "contest_name": "", "entry_fee": np.nan}
+    row.update({"draft_group_id": int(dg), "slate_date": str(slate_date), "slate_name": _nba_slate_name(slate_date, dg)})
+    new = pd.DataFrame([row], columns=list(cur.columns))
+    out = new if not len(cur) else pd.concat([cur[~hit], new], ignore_index=True)
+    atomic_write_parquet(out.reset_index(drop=True), path)
+    return row
+
+
+def _import_my_nba_entries(f: Path, pool: pd.DataFrame, slate_date: str, dg) -> str:
+    cid = entries.contest_id_from(f)
+    contest = _nba_save_contest_slate(cid, slate_date, dg)
+    user = config.dk_username()
+    if not user:
+        return "add DK_USERNAME to env.txt to track your entries"
+    mine = entries.read_my_entries(results.standings_text(f), user)
+    if not len(mine):
+        return "no entries of yours in this contest"
+    lu_path = nba_config.ARCHIVE_NBA / f"{slate_date}_{dg}_lineups.parquet"
+    rows = nba_results.build_entry_rows(
+        mine, pool, pd.read_parquet(lu_path) if lu_path.exists() else None, _nba_my_builds(slate_date, dg),
+        slate_date, cid, contest)
+    entries.upsert_entries(nba_config.HISTORY_NBA / "entries.parquet", rows)
+    return f"{len(rows)} of your entries"
 
 
 def _new_results_waiting() -> bool:
@@ -596,7 +743,8 @@ def _nba_merge_slates(lobby_slates: list[dict], day: dt.date) -> list[dict]:
 def step_nba_salaries(today, args) -> str:
     day = _nba_today(args, today)
     _NBA_RUN["idle_off_day"] = False
-    slates = _nba_merge_slates(nba_dk.classic_slates(nba_dk.fetch_lobby(), day), day)
+    lobby = nba_dk.fetch_lobby()
+    slates = _nba_merge_slates(nba_dk.classic_slates(lobby, day), day)
     warnings, ok = "", []
     for s in slates:
         try:       # by draft-group id: DraftKings still serves a started slate's CSV after dropping it from the lobby
@@ -606,6 +754,11 @@ def step_nba_salaries(today, args) -> str:
             s["downloaded"] = False               # stays listed (published false) so the app knows it exists
             warnings += f"; WARNING: {s['name']} salaries not downloaded ({type(e).__name__})"
     atomic_write_text(nba_config.PROCESSED_NBA / "slates.json", json.dumps(slates, indent=2))
+    try:
+        _nba_save_contests(lobby, slates, day)
+    except Exception as e:  # noqa: BLE001 - the contest map is a bonus; never fail the step for it
+        log.exception("NBA contest map not saved")
+        warnings += f"; WARNING: contest map not saved ({type(e).__name__})"
     if not slates:
         pub = nba_config.PUBLISHED_NBA / "slates.json"
         _NBA_RUN["idle_off_day"] = pub.exists() and pub.read_text().strip() in ("[]", "")
@@ -615,6 +768,62 @@ def step_nba_salaries(today, args) -> str:
         raise RuntimeError("no NBA salary file could be downloaded" + warnings)
     return (f"{len(slates)} NBA Classic slate(s): " + ", ".join(f"{s['name']} ({s['games']} games)" for s in slates)
             + warnings)
+
+
+def _nba_save_contests(lobby: dict, slates: list[dict], day: dt.date) -> None:
+    """Append today's lobby contests (public data only) to history/nba/contests.parquet, keyed by contest_id."""
+    frames = []
+    for s in slates:
+        c = dk_salaries.lobby_contests(lobby, s["draft_group_id"])
+        if len(c):
+            frames.append(pd.DataFrame({
+                "contest_id": c["contest_id"].astype(str), "draft_group_id": int(s["draft_group_id"]),
+                "slate_date": day.isoformat(), "slate_name": s["name"],
+                "contest_name": c["contest_name"], "entry_fee": c["entry_fee"]}))
+    if not frames:
+        return
+    path = nba_config.HISTORY_NBA / "contests.parquet"
+    new = pd.concat(frames, ignore_index=True)
+    cur = pd.read_parquet(path) if path.exists() else None
+    merged = new if cur is None or not len(cur) else pd.concat([cur, new], ignore_index=True)
+    atomic_write_parquet(merged.drop_duplicates("contest_id", keep="last").reset_index(drop=True), path)
+
+
+def _nba_archive_build(res: dict, day: dt.date, dg) -> None:
+    """Keep this build's lineups (appended) and pool (until the first tip) so a later contest import can be matched."""
+    meta = res["meta"]
+    root = nba_config.ARCHIVE_NBA
+    stem = f"{day.isoformat()}_{dg}"
+    built_at = meta["built_at_utc"]
+    _archive_lineups(res["lineups"], root / f"{stem}_lineups.parquet", built_at)
+    pool_p = root / f"{stem}_pool.parquet"
+    tips = [g["tip"] for g in meta.get("games", []) if g.get("tip")]
+    pre_tip = True
+    if tips:
+        built_et = dt.datetime.fromisoformat(built_at).astimezone(nba_vegas.ET).replace(tzinfo=None)
+        pre_tip = built_et < min(dt.datetime.fromisoformat(t) for t in tips)
+    if pre_tip or not pool_p.exists():
+        atomic_write_parquet(res["pool"], pool_p)
+    atomic_write_text(root / f"{stem}_meta.json", json.dumps(
+        {"slate_date": day.isoformat(), "draft_group_id": int(dg), "name": meta.get("name"),
+         "start": meta.get("start")}, indent=2))
+
+
+def _prune_nba_archive(day: dt.date) -> None:
+    root = nba_config.ARCHIVE_NBA
+    if not root.is_dir():
+        return
+    cutoff = day - dt.timedelta(days=nba_config.ARCHIVE_DAYS)
+    for f in root.iterdir():
+        try:
+            old = dt.date.fromisoformat(f.name[:10]) < cutoff
+        except ValueError:
+            continue
+        if old:
+            try:
+                f.unlink()
+            except OSError:
+                log.warning("could not delete old NBA archive file %s", f, exc_info=True)
 
 
 def _nba_odds_path() -> Path:
@@ -717,6 +926,11 @@ def step_nba_build(today, args) -> str:
             res["meta"].update(draft_group_id=dg, name=s["name"], start=s["start"], n_games=s["games"],
                                odds_remaining=odds.get("requests_remaining"), slate_date=day.isoformat())
             nbadfs.build.write_published(res, nba_config.PUBLISHED_NBA / str(dg))
+            try:
+                _nba_archive_build(res, day, dg)
+            except Exception as exc:  # noqa: BLE001 - archiving must never fail a build
+                log.exception("NBA archive failed for %s", s["name"])
+                warnings += f"; WARNING: {s['name']} archive not saved ({type(exc).__name__})"
             flags.append({**s, "published": True})
             built += 1
         except Exception as e:
@@ -725,6 +939,10 @@ def step_nba_build(today, args) -> str:
             flags.append({**s, "published": _built_today(dg, day)})
     atomic_write_text(nba_config.PUBLISHED_NBA / "slates.json", json.dumps(flags, indent=2))
     _prune_nba_published(s["draft_group_id"] for s in slates)
+    try:
+        _prune_nba_archive(day)
+    except Exception as exc:  # noqa: BLE001
+        warnings += f"; WARNING: archive prune failed ({type(exc).__name__})"
     return f"{built} of {len(slates)} NBA slate(s) built{warnings}{inj_warn}"
 
 

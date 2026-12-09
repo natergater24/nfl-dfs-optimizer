@@ -107,7 +107,7 @@ def test_page_renders_hosted_and_local(monkeypatch, nba_pub):
     assert len(hosted.dataframe) >= 1
     labels = [b.label for b in hosted.sidebar.button]
     assert any("Get latest" in b for b in labels) and not any("Refresh NBA now" in b for b in labels)
-    assert any("NBA results arrive in phase 3" in c.value for c in hosted.caption)
+    assert any(RESULTS_EMPTY in i.value for i in hosted.info)
     local = _app(monkeypatch, pub, "0")
     assert not local.exception
     labels = [b.label for b in local.sidebar.button]
@@ -991,3 +991,251 @@ def _first_exclude(at):
     sd = data.load_slate(data.published_dir(), at.session_state["nba_dg"])
     started = _started(sd.pool, dt.datetime(2026, 10, 23, 19, 30))
     return int(sd.pool[sd.pool.playable.astype(bool) & ~sd.pool.dk_id.isin(started)].dk_id.iloc[0])
+
+
+# ── 📒 My Results ───────────────────────────────────────────────────────────────────────────────────────
+
+RESULTS_EMPTY = ("No NBA entries yet. Download your DraftKings entry history (any sport) and your NBA contests "
+                 "appear here. For lineup detail, also download a contest's standings.")
+
+
+def _results_root(tmp_path, nba_pub, entries=None, contests=None, player_days=None):
+    """data/published/nba (copied from the fixture) + data/history/nba with the given frames."""
+    import shutil
+    from nfldfs import entries as ent
+    pub, _ = nba_pub
+    root = tmp_path / "data"
+    shutil.copytree(pub / "nba", root / "published" / "nba")
+    hist = root / "history" / "nba"
+    if entries is not None:
+        ent.upsert_entries(hist / "entries.parquet", entries)
+    if contests is not None:
+        hist.mkdir(parents=True, exist_ok=True)
+        contests.to_parquet(hist / "contests.parquet", index=False)
+    if player_days is not None:
+        hist.mkdir(parents=True, exist_ok=True)
+        player_days.to_parquet(hist / "player_days.parquet", index=False)
+    return root
+
+
+def _entry(eid, cid, ctype, fee, won, players="", date="2026-10-23"):
+    return {"entry_id": eid, "contest_id": cid, "slate_date": date, "contest_name": f"NBA ${fee:g} Contest {eid}",
+            "contest_type": ctype, "entry_fee": fee, "winnings": won, "place": 10.0, "field_size": 100.0,
+            "points": 250.0, "players": players, "projected": 240.0, "lineup_source": "Not from the app",
+            "typed_fields": ""}
+
+
+def _three_entries(nba_pub):
+    _, res = nba_pub
+    ids = ",".join(str(int(i)) for i in res["pool"]["dk_id"].head(8))
+    e = pd.DataFrame([_entry("n1", "c1", "single_entry", 5.0, 0.0, ids),
+                      _entry("n2", "c2", "tournament", 3.0, 10.0),
+                      _entry("n3", "c3", "double_up", 10.0, 20.0)])
+    c = pd.DataFrame([{"contest_id": "c1", "draft_group_id": 901, "slate_date": "2026-10-23", "slate_name": "Main",
+                       "contest_name": "NBA $5 Contest n1", "entry_fee": 5.0},
+                      {"contest_id": "c2", "draft_group_id": 905, "slate_date": "2026-10-23", "slate_name": "Early",
+                       "contest_name": "NBA $3 Contest n2", "entry_fee": 3.0}])
+    return e, c
+
+
+def _results_app(monkeypatch, root, hosted):
+    return _app(monkeypatch, root / "published", hosted)
+
+
+def _entries_metric(at):
+    return [m.value for m in at.metric if m.label == "Entries"]
+
+
+def test_nba_results_empty_state_without_files(monkeypatch, tmp_path, nba_pub):
+    root = _results_root(tmp_path, nba_pub)
+    assert not (root / "history" / "nba").exists()
+    at = _results_app(monkeypatch, root, "1")
+    assert not at.exception
+    assert any(i.value == RESULTS_EMPTY for i in at.info)
+
+
+def test_nba_results_totals_and_types(monkeypatch, tmp_path, nba_pub):
+    from nbadfs.config import NBA_CONTEST_TYPES
+    from nbadfs.results import player_day_rows
+    e, c = _three_entries(nba_pub)
+    root = _results_root(tmp_path, nba_pub, e, c, player_day_rows(nba_pub[1]["pool"], "2026-10-23"))
+    at = _results_app(monkeypatch, root, "1")
+    assert not at.exception
+    assert _entries_metric(at) == ["3"]
+    captions = " ".join(x.value for x in at.caption)
+    for key in ("single_entry", "tournament", "double_up"):
+        assert f"**{NBA_CONTEST_TYPES[key]['label']}**" in captions
+    labels = [x.label for x in at.expander if "Contest n" in x.label]
+    assert len(labels) == 3 and any(NBA_CONTEST_TYPES["single_entry"]["label"] in x for x in labels)
+    assert not [b for b in at.button if str(b.key).startswith("nba_save_")]
+    at.selectbox(key="nba_res_type").set_value("tournament").run()
+    assert not at.exception and _entries_metric(at) == ["1"]
+
+
+def test_nba_results_slate_filter(monkeypatch, tmp_path, nba_pub):
+    e, c = _three_entries(nba_pub)
+    at = _results_app(monkeypatch, _results_root(tmp_path, nba_pub, e, c), "1")
+    sb = at.selectbox(key="nba_res_slate")
+    assert list(sb.options) == ["All slates", "Early", "Main", "Unknown slate"]
+    sb.set_value("Early").run()
+    assert not at.exception and _entries_metric(at) == ["1"]
+    labels = [x.label for x in at.expander if "Contest n" in x.label]
+    assert len(labels) == 1 and "Contest n2" in labels[0]
+    at.selectbox(key="nba_res_slate").set_value("Unknown slate").run()
+    labels = [x.label for x in at.expander if "Contest n" in x.label]
+    assert len(labels) == 1 and "Contest n3" in labels[0]
+
+
+def test_slate_names_by_contest_id():
+    from nbadfs_app import data
+    e = pd.DataFrame({"contest_id": ["c1", "c9", ""]})
+    c = pd.DataFrame({"contest_id": ["c1"], "slate_name": ["Main"]})
+    assert list(data.slate_names(e, c)) == ["Main", "Unknown slate", "Unknown slate"]
+    assert list(data.slate_names(e, pd.DataFrame())) == ["Unknown slate"] * 3
+
+
+def test_nba_season_label():
+    from nbadfs_app.data import nba_season
+    assert nba_season("2026-10-01") == "2026-27"
+    assert nba_season("2027-06-15") == "2026-27"
+    assert nba_season("2026-09-30") == "2025-26"
+    assert nba_season(dt.date(2099, 12, 1)) == "2099-00"
+
+
+def test_nba_edit_writes_nba_file(monkeypatch, tmp_path, nba_pub):
+    from nfldfs import config
+    from nfldfs import entries as ent
+    from nfldfs_app import actions
+    nfl_hist = tmp_path / "nfl_history"
+    monkeypatch.setattr(config, "HISTORY", nfl_hist)
+    monkeypatch.setattr(actions, "_publish", lambda message: "published")
+    e, c = _three_entries(nba_pub)
+    root = _results_root(tmp_path, nba_pub, e, c)
+    at = _results_app(monkeypatch, root, "0")
+    assert not at.exception
+    at.number_input(key="nba_win_n1").set_value(30.0)
+    at.button(key="nba_save_n1").click().run()
+    assert not at.exception
+    assert any("Saved" in s.value for s in at.success)
+    saved = ent.load_entries(root / "history" / "nba" / "entries.parquet").set_index("entry_id")
+    assert saved.at["n1", "winnings"] == 30.0 and "winnings" in saved.at["n1", "typed_fields"]
+    assert not nfl_hist.exists()
+
+
+def test_nba_add_entry_writes_nba_file(monkeypatch, tmp_path, nba_pub):
+    from nfldfs import config
+    from nfldfs import entries as ent
+    from nfldfs_app import actions
+    nfl_hist = tmp_path / "nfl_history"
+    monkeypatch.setattr(config, "HISTORY", nfl_hist)
+    monkeypatch.setattr(actions, "_publish", lambda message: "published")
+    root = _results_root(tmp_path, nba_pub)
+    at = _results_app(monkeypatch, root, "0")
+    assert any(i.value.startswith(RESULTS_EMPTY) for i in at.info)
+    at.text_input[0].set_value("NBA $5 Hand Entry")
+    at.button[[b.label for b in at.button].index("Save entry")].click().run()
+    assert not at.exception
+    saved = ent.load_entries(root / "history" / "nba" / "entries.parquet")
+    assert list(saved.contest_name) == ["NBA $5 Hand Entry"]
+    assert not nfl_hist.exists()
+
+
+@pytest.mark.parametrize("hosted", ["1", "0"])
+@pytest.mark.parametrize("slates", [[], None])
+def test_nba_results_reachable_without_published_slate(monkeypatch, tmp_path, nba_pub, hosted, slates):
+    e, c = _three_entries(nba_pub)
+    root = _results_root(tmp_path, nba_pub, e, c)
+    if slates is None:
+        import shutil
+        shutil.rmtree(root / "published" / "nba")                  # before the first build: no nba/ folder
+    else:
+        (root / "published" / "nba" / "slates.json").write_text(json.dumps(slates))
+    at = _results_app(monkeypatch, root, hosted)
+    assert not at.exception
+    assert any("My Results" in s.value for s in at.subheader)
+    assert _entries_metric(at) == ["3"]
+    assert len([x for x in at.expander if "Contest n" in x.label]) == 3
+    if slates == []:
+        assert any("No NBA slate today" in i.value for i in at.info)
+    else:
+        assert any("No NBA lineups built yet" in w.value for w in at.warning)
+
+
+def test_nba_results_stale_slate_choice_resets(monkeypatch, tmp_path, nba_pub):
+    e, c = _three_entries(nba_pub)
+    root = _results_root(tmp_path, nba_pub, e, c)
+    at = _results_app(monkeypatch, root, "1")
+    at.selectbox(key="nba_res_slate").set_value("Early").run()
+    assert _entries_metric(at) == ["1"]
+    path = root / "history" / "nba" / "contests.parquet"           # the Early contest leaves the map
+    c[c.slate_name != "Early"].to_parquet(path, index=False)
+    import os
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 5))
+    at.run()
+    assert not at.exception
+    assert at.selectbox(key="nba_res_slate").value == "All slates"
+    assert _entries_metric(at) == ["3"]
+
+
+def test_render_frames_default_profile_is_fresh(monkeypatch):
+    import dataclasses
+    from nfldfs_app import view_results
+    seen = []
+    monkeypatch.setattr(view_results, "_render", lambda e, pw, hosted, profile: seen.append(profile))
+    monkeypatch.setattr(view_results, "NFL_PROFILE", dataclasses.replace(
+        view_results.NFL_PROFILE, current_season="1999"))
+    view_results.render_frames(pd.DataFrame(), pd.DataFrame(), True)
+    assert seen[0].current_season != "1999" and seen[0].key_prefix == ""
+
+
+def test_slate_picker_shown_with_one_slate(monkeypatch, nba_pub, tmp_path):
+    pub, _ = nba_pub
+    one = tmp_path / "one"
+    import shutil
+    shutil.copytree(pub, one)
+    (one / "nba" / "slates.json").write_text(json.dumps(SLATES[:1]))
+    at = _app(monkeypatch, one, "0")
+    assert not at.exception
+    assert list(at.radio(key="nba_slate").options) == ["Main · 7:00 PM ET · 4 games"]
+
+
+def test_unbuilt_slates_caption(monkeypatch, nba_pub):
+    pub, _ = nba_pub
+    at = _app(monkeypatch, pub, "1")
+    assert any(c.value == "Not built yet: Late Night · 10:00 PM ET · 2 games" for c in at.caption)
+
+
+def test_nba_download_records_my_lineup_and_repick(monkeypatch, nba_late, tmp_path):
+    from nbadfs import config as nba_config
+    from nbadfs_app import data, views
+    from nfldfs_app import actions
+    out = tmp_path / "nba_proc"
+    monkeypatch.setattr(nba_config, "PROCESSED_NBA", out)
+    monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 19, 30))
+    seen = []
+    real = views._record_args
+
+    def spy(sd, ids, kind):
+        a = real(sd, ids, kind)
+        seen.append((kind, list(ids), a))
+        return a
+    monkeypatch.setattr(views, "_record_args", spy)
+    at = _app(monkeypatch, nba_late, "0")
+    assert not at.exception
+    assert [k for k, _, _ in seen] == ["my_lineup"]               # plain Recommended isn't recorded
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    dg = at.session_state["nba_dg"]
+    rp = at.session_state[f"nba_repick_{dg}_single_entry"]
+    by_kind = {k: (ids, a) for k, ids, a in seen}
+    assert set(by_kind) == {"my_lineup", "repick"} and by_kind["repick"][0] == rp["ids"]
+    for kind, (ids, a) in by_kind.items():                        # what a click runs, with the real writer
+        assert a["on_click"] is actions.record_my_build
+        assert a["args"][1] == "2026-10-23" and a["args"][2] == out / "my_builds.parquet"
+        assert a["kwargs"] == {"draft_group_id": dg, "kind": kind}
+        a["on_click"](ids, *a["args"][1:], **a["kwargs"])
+    b = pd.read_parquet(out / "my_builds.parquet")
+    assert sorted(b["kind"]) == ["my_lineup", "repick"] and set(b["draft_group_id"]) == {dg}
+    seen.clear()
+    hosted = _app(monkeypatch, nba_late, "1")
+    assert not hosted.exception and all(a == {} for _, _, a in seen)      # hosted: nothing to record

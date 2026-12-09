@@ -253,3 +253,21 @@ Docs brought up to date against the code (USER_MANUAL, README, specs, plans). Cu
   nba_repick_{dg}_{key}_mine (a My Lineup re-pick; "before" = his lineup, restored by Back), nba_my_sent (set
   whenever a lineup is put into My Lineup; cleared on slate change).
 - Status: Tasks 1-4 built and reviewed; live-night check (plan Task 5) pending.
+
+2026-12-09 NBA phase 3 (My Results) - branch nba-phase3, plan docs/superpowers/plans/2026-12-09-nba-my-results.md
+- Files: data/history/nba/{entries,player_days,contests}.parquet (contests = contest -> draft group, slate date, slate
+  name). data/processed/nba/archive/<day>_<dg>_{pool,lineups}.parquet + _meta.json, pruned after 60 days
+  (nba_config.ARCHIVE_DAYS); lineups append every build (tagged built_at), pool = the latest pre-tip build.
+- Routing: run_pipeline._route_standings compares a standings file with the NFL snapshot and the best NBA archived
+  slate within 7 days (nbadfs.results.archived_candidates / pick_slate); smallest slate wins ties among NBA, NFL wins
+  equal shares; an NBA archive error is logged and never blocks an NFL import; below threshold the file is set aside
+  naming the best match. Entry history is split by Sport (entries.read_entry_history(path, sport)), one file feeds both.
+- nbadfs/results.py: parse_lineup, match_lineup_ids, build_entry_rows, archived_candidates, pick_slate,
+  player_day_rows, standings_actuals.
+- nfldfs_app/view_results.py: ResultsProfile (types, season_of, current_season, key_prefix, empty_text, entries_path,
+  slate_of), NFL_PROFILE, render_frames(entries, player_weeks, hosted, profile=None); NBA keys prefixed nba_.
+  actions.save_entry_edit / add_entry take path=. nbadfs_app.data: history_dir, nba_season, load_results, slate_names.
+- actions.record_my_build(ids, slate_date, path=None, *, draft_group_id=None, kind="my_lineup"). NBA my_builds.parquet
+  kinds: my_lineup ("My Lineup build") and repick ("Late-swap re-pick"); Mac downloads only.
+- Results tab is reachable on off days. Slate picker shows "Not built yet: ..." for lobby slates not built.
+- Status: built; first real NBA entry-history/standings files pending (spec 6: check Sport == NBA, EntryId == Entry_Key).

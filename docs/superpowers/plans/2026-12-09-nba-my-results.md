@@ -49,12 +49,12 @@
   - `match_lineup_ids(pairs, pool) -> list[int | None]` — name match via `normalize_name` and slot eligibility from `nbadfs.rules.SLOT_POSITIONS[slot] & set(pool.positions.split("/"))`.
   - `build_entry_rows(mine, pool, slate_lineups, my_builds, slate_date, contest_id, contest=None) -> pd.DataFrame` — the NBA twin of `entries.build_entry_rows`: 8 slots, `projected` = sum of `median` only when all 8 matched, `lineup_source(..., types=NBA_CONTEST_TYPES)`; returns `ENTRY_COLUMNS` frame via `entries._coerce`.
 
-- [ ] **Step 1: Tests** (`tests/test_entry_history.py`): `test_entry_history_by_sport` — a CSV with 2 NFL Classic, 3 NBA Classic, 1 NBA Showdown, 1 NHL row → `read_entry_history(p)` returns 2 rows and other=2; `read_entry_history(p, "NBA")` returns 3 rows and other=2. `test_nba_contest_keywords` — `guess_contest_type("NBA $5 Splash [Single Entry]")=="single_entry"`, `"NBA $20K Fadeaway"`→`"tournament"`, `"NBA $1M Mega 8's"`→`"large_tournament"`.
+- [x] **Step 1: Tests** (`tests/test_entry_history.py`): `test_entry_history_by_sport` — a CSV with 2 NFL Classic, 3 NBA Classic, 1 NBA Showdown, 1 NHL row → `read_entry_history(p)` returns 2 rows and other=2; `read_entry_history(p, "NBA")` returns 3 rows and other=2. `test_nba_contest_keywords` — `guess_contest_type("NBA $5 Splash [Single Entry]")=="single_entry"`, `"NBA $20K Fadeaway"`→`"tournament"`, `"NBA $1M Mega 8's"`→`"large_tournament"`.
   (`tests/nba/test_results_nba.py`): `test_parse_nba_lineup` (8 pairs in DK order, names with spaces and suffixes like "Jr." kept); `test_match_lineup_ids_uses_slot_eligibility` (two players named alike, only the one eligible for the slot is chosen); `test_nba_build_entry_rows_projected_and_source` (lineup equal to archived rank-0 of `single_entry` → `"Recommended Single Entry / 3-Max Tournament (e.g. Splash)"`, `projected` = sum of 8 medians); `test_nba_entry_with_unknown_player_kept` (one name absent → row kept, `projected` NaN, `"Not from the app"`); `test_repick_build_labeled` (my_builds row kind `"repick"` matching → `"Late-swap re-pick"`; kind `"my_lineup"` → `"My Lineup build"`).
-- [ ] **Step 2:** Run `./py -m pytest tests/test_entry_history.py tests/nba/test_results_nba.py -q` → new tests FAIL.
-- [ ] **Step 3:** Implement as in Interfaces. Use the NBA fixture pool from `tests/nba/slate_fixture.py` where possible.
-- [ ] **Step 4:** Run `./py -m pytest -q` → all pass (baseline 557 + new).
-- [ ] **Step 5:** Commit `"NBA results: entry history by sport, NBA lineup parsing and entry rows"`.
+- [x] **Step 2:** Run `./py -m pytest tests/test_entry_history.py tests/nba/test_results_nba.py -q` → new tests FAIL.
+- [x] **Step 3:** Implement as in Interfaces. Use the NBA fixture pool from `tests/nba/slate_fixture.py` where possible.
+- [x] **Step 4:** Run `./py -m pytest -q` → all pass (baseline 557 + new).
+- [x] **Step 5:** Commit `"NBA results: entry history by sport, NBA lineup parsing and entry rows"`.
 
 ### Task 2: NBA build archive and contest → slate map
 
@@ -71,11 +71,11 @@
   - Files whose `<day>` is more than `ARCHIVE_DAYS` before `day` are deleted at the end of `step_nba_build`.
 - `step_nba_salaries` appends lobby contests for each slate (`nfldfs.dk_salaries.lobby_contests(lobby, dg)`) to `HISTORY_NBA / "contests.parquet"` with columns `contest_id, draft_group_id, slate_date, slate_name, contest_name, entry_fee`, de-duplicated on `contest_id` (keep last). Public lobby data only — no usernames. A failure here is a warning in the step message, never a failed step.
 
-- [ ] **Step 1: Tests:** `test_nba_build_archives_lineups_and_pool` (two builds before tip → lineups has both `built_at`s, pool is the second); `test_nba_post_tip_build_keeps_pre_tip_pool` (third build after first tip → pool unchanged, lineups appended); `test_nba_archive_prunes_old_days` (a 61-day-old archive file is deleted, a 59-day-old one kept); `test_nba_salaries_saves_contest_slate_map` (fake lobby with contests on two dgs → rows with right `slate_name`, re-run doesn't duplicate). Use the existing NBA pipeline test fakes in `tests/test_run_pipeline.py`.
-- [ ] **Step 2:** Run them → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `./py -m pytest -q` → all pass.
-- [ ] **Step 5:** Commit `"NBA: archive each build for results matching; save contest → slate map"`.
+- [x] **Step 1: Tests:** `test_nba_build_archives_lineups_and_pool` (two builds before tip → lineups has both `built_at`s, pool is the second); `test_nba_post_tip_build_keeps_pre_tip_pool` (third build after first tip → pool unchanged, lineups appended); `test_nba_archive_prunes_old_days` (a 61-day-old archive file is deleted, a 59-day-old one kept); `test_nba_salaries_saves_contest_slate_map` (fake lobby with contests on two dgs → rows with right `slate_name`, re-run doesn't duplicate). Use the existing NBA pipeline test fakes in `tests/test_run_pipeline.py`.
+- [x] **Step 2:** Run them → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `./py -m pytest -q` → all pass.
+- [x] **Step 5:** Commit `"NBA: archive each build for results matching; save contest → slate map"`.
 
 ### Task 3: Results step routes files to NFL or NBA
 
@@ -95,11 +95,11 @@
 - `_import_entry_history` reads each file for NFL into the NFL path and for NBA into `HISTORY_NBA / "entries.parquet"`; message `"entry history: NFL 3 updated, 1 new; NBA 0 updated, 2 new (1 other row skipped)"`. If a file has no NBA rows, the NBA file is not created.
 - Results message for an NBA standings import: `"imported 1 file(s): NBA 2026-12-08 Main (96% matched); 2 of your entries"`.
 
-- [ ] **Step 1: Tests:** `test_pick_slate_prefers_smallest_full_match`; `test_pick_slate_none_without_candidates`; `test_entry_history_nfl_only_unchanged` (NFL-only CSV → NFL entries.parquet equal to what the pre-change importer produced (build the expected frame with `read_entry_history(p)` + `merge_entry_history`), no NBA file created); `test_entry_history_splits_sports` (mixed CSV → NFL and NBA files each get their rows; message counts); `test_nba_standings_imported_with_entries` (archived slate + standings with a `DK_USERNAME` entry via monkeypatched `config.dk_username` → NBA entries row with players/projected/source, player_days actuals filled, NFL files untouched, standings moved to `data/raw/standings/`); `test_nba_standings_routed_even_when_nfl_snapshot_exists`; `test_standings_matching_neither_set_aside` (message names the best match); `test_nba_standings_then_entry_history_merge_one_row` (same `entry_id`: one row with lineup fields and money).
-- [ ] **Step 2:** Run → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `./py -m pytest -q` → all pass; NFL results tests unchanged.
-- [ ] **Step 5:** Commit `"Results: route entry history and standings to NFL or NBA"`.
+- [x] **Step 1: Tests:** `test_pick_slate_prefers_smallest_full_match`; `test_pick_slate_none_without_candidates`; `test_entry_history_nfl_only_unchanged` (NFL-only CSV → NFL entries.parquet equal to what the pre-change importer produced (build the expected frame with `read_entry_history(p)` + `merge_entry_history`), no NBA file created); `test_entry_history_splits_sports` (mixed CSV → NFL and NBA files each get their rows; message counts); `test_nba_standings_imported_with_entries` (archived slate + standings with a `DK_USERNAME` entry via monkeypatched `config.dk_username` → NBA entries row with players/projected/source, player_days actuals filled, NFL files untouched, standings moved to `data/raw/standings/`); `test_nba_standings_routed_even_when_nfl_snapshot_exists`; `test_standings_matching_neither_set_aside` (message names the best match); `test_nba_standings_then_entry_history_merge_one_row` (same `entry_id`: one row with lineup fields and money).
+- [x] **Step 2:** Run → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `./py -m pytest -q` → all pass; NFL results tests unchanged.
+- [x] **Step 5:** Commit `"Results: route entry history and standings to NFL or NBA"`.
 
 ### Task 4: NBA My Results tab (shared results view + slate filter)
 
@@ -113,11 +113,11 @@
 - `nbadfs_app/data.py`: `nba_season(slate_date) -> str` ("2026-27" for 2026-10-01 … 2027-09-30); `results_stamp(history_dir) -> tuple` (mtimes of the three files); `load_results(history_dir) -> NbaResults(entries, player_days, contests)` cached on the stamp, empty frames when files are missing; `slate_names(entries, contests) -> pd.Series` (slate name by `contest_id`, `"Unknown slate"` when absent).
 - NBA tab 4 renders `view_results.render_frames(...)` with the NBA profile: types `NBA_CONTEST_TYPES`, season `nba_season`, slate filter `"Slate"` selectbox (`"All slates"` + sorted names) placed after the contest-type filter, empty text exactly: "No NBA entries yet. Download your DraftKings entry history (any sport) and your NBA contests appear here. For lineup detail, also download a contest's standings."
 
-- [ ] **Step 1: Tests:** NFL: existing `tests/test_view_results.py` passes unchanged (proves keys/behavior). NBA (`tests/nba/test_app.py`, AppTest with a temp `data/history/nba/`): `test_nba_results_empty_state_without_files`; `test_nba_results_totals_and_types` (3 entries → totals and NBA type labels shown); `test_nba_results_slate_filter` (entries on "Main" and "Early" contests → choosing "Early" shows only that entry; an entry with no contest map shows under "Unknown slate"); `test_nba_season_label` (2026-10-01→"2026-27", 2027-06-15→"2026-27", 2026-09-30→"2025-26"); `test_nba_edit_writes_nba_file` (Mac edit on NBA tab writes `data/history/nba/entries.parquet`, NFL file untouched).
-- [ ] **Step 2:** Run → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `./py -m pytest -q` → all pass.
-- [ ] **Step 5:** Commit `"NBA page: My Results tab with season, contest-type and slate filters"`.
+- [x] **Step 1: Tests:** NFL: existing `tests/test_view_results.py` passes unchanged (proves keys/behavior). NBA (`tests/nba/test_app.py`, AppTest with a temp `data/history/nba/`): `test_nba_results_empty_state_without_files`; `test_nba_results_totals_and_types` (3 entries → totals and NBA type labels shown); `test_nba_results_slate_filter` (entries on "Main" and "Early" contests → choosing "Early" shows only that entry; an entry with no contest map shows under "Unknown slate"); `test_nba_season_label` (2026-10-01→"2026-27", 2027-06-15→"2026-27", 2026-09-30→"2025-26"); `test_nba_edit_writes_nba_file` (Mac edit on NBA tab writes `data/history/nba/entries.parquet`, NFL file untouched).
+- [x] **Step 2:** Run → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `./py -m pytest -q` → all pass.
+- [x] **Step 5:** Commit `"NBA page: My Results tab with season, contest-type and slate filters"`.
 
 ### Task 5: Record NBA downloads; slate picker note
 
@@ -130,11 +130,11 @@
 - NBA page (Mac only, `not hosted`): 🛠 My Lineup download → `record_my_build(ids, slate_date, PROCESSED_NBA/"my_builds.parquet", draft_group_id=dg, kind="my_lineup")`; ⭐ Recommended download **while a re-pick is shown** → same with `kind="repick"`. Plain Recommended downloads aren't recorded (the archive already recognizes them).
 - Slate picker: unchanged radio (shown even with one slate). Under it, when today's `slates.json` lists slates with `published` false: `st.caption("Not built yet: Late · 10:00 PM ET")` (labels via `data.slate_label`, joined with " · ").
 
-- [ ] **Step 1: Tests:** `test_record_my_build_nba_fields` and `test_record_my_build_nfl_unchanged` (`tests/test_actions.py`); `test_nba_download_records_my_lineup_and_repick` (AppTest: on_click callbacks write rows with the right kind and dg; hosted → nothing written); `test_slate_picker_shown_with_one_slate`; `test_unbuilt_slates_caption`.
-- [ ] **Step 2:** Run → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `./py -m pytest -q` → all pass.
-- [ ] **Step 5:** Commit `"NBA page: remember Mac downloads for results; note unbuilt slates"`.
+- [x] **Step 1: Tests:** `test_record_my_build_nba_fields` and `test_record_my_build_nfl_unchanged` (`tests/test_actions.py`); `test_nba_download_records_my_lineup_and_repick` (AppTest: on_click callbacks write rows with the right kind and dg; hosted → nothing written); `test_slate_picker_shown_with_one_slate`; `test_unbuilt_slates_caption`.
+- [x] **Step 2:** Run → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `./py -m pytest -q` → all pass.
+- [x] **Step 5:** Commit `"NBA page: remember Mac downloads for results; note unbuilt slates"`.
 
 ### Task 6: Docs, merge, first real files (controller)
 

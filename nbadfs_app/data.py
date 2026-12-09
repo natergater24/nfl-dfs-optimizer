@@ -12,10 +12,13 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from nbadfs import config as nba_config
 from nbadfs.build import sims_fingerprint
 from nbadfs.late_swap import started_games
 from nbadfs.simulate import simulate
 from nfldfs import config
+from nfldfs import entries as entries_mod
+from nfldfs import player_history
 from nfldfs.sim_eval import lineup_scores
 from nfldfs_app.ui import EASTERN, to_eastern
 
@@ -244,3 +247,62 @@ def field_scores_for(slate: SlateData) -> np.ndarray:
     m = slate.meta
     return _field_scores(slate.dg, str(m.get("built_at_utc", "")), int(m["n_sims"]), int(m["seed"]),
                          sims_for(slate), slate.field)
+
+
+# ── 📒 My Results ──────────────────────────────────────────────────────────────────────────────────────
+
+RESULTS_FILES = ("entries.parquet", "player_days.parquet", "contests.parquet")
+CONTEST_MAP_COLUMNS = ["contest_id", "draft_group_id", "slate_date", "slate_name", "contest_name", "entry_fee"]
+UNKNOWN_SLATE = "Unknown slate"
+
+
+def history_dir() -> Path:
+    """data/history/nba next to the published folder (NFLDFS_PUBLISHED points tests at a temp data/published)."""
+    env = os.environ.get("NFLDFS_PUBLISHED")
+    return Path(env).parent / "history" / "nba" if env else nba_config.HISTORY_NBA
+
+
+def nba_season(slate_date) -> str:
+    """NBA season label of a game date: October through September, e.g. 2026-10-01 … 2027-09-30 → "2026-27"."""
+    try:
+        d = slate_date if isinstance(slate_date, dt.date) else dt.date.fromisoformat(str(slate_date)[:10])
+    except ValueError:
+        return str(slate_date)[:4]
+    start = d.year if d.month >= 10 else d.year - 1
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def results_stamp(history_dir: Path) -> tuple:
+    folder = Path(history_dir)
+    return tuple((f, (folder / f).stat().st_mtime if (folder / f).exists() else 0.0) for f in RESULTS_FILES)
+
+
+@dataclass
+class NbaResults:
+    entries: pd.DataFrame
+    player_days: pd.DataFrame
+    contests: pd.DataFrame
+
+
+@st.cache_resource(show_spinner=False, max_entries=2)
+def _results(history_dir: str, stamp: tuple) -> NbaResults:
+    folder = Path(history_dir)
+    c = folder / "contests.parquet"
+    return NbaResults(entries=entries_mod.load_entries(folder / "entries.parquet"),
+                      player_days=player_history.load(folder / "player_days.parquet"),
+                      contests=pd.read_parquet(c) if c.exists() else pd.DataFrame(columns=CONTEST_MAP_COLUMNS))
+
+
+def load_results(history_dir: Path) -> NbaResults:
+    """The NBA history files (empty frames when missing), cached until one of them changes."""
+    return _results(str(history_dir), results_stamp(history_dir))
+
+
+def slate_names(entries: pd.DataFrame, contests: pd.DataFrame) -> pd.Series:
+    """Slate name of each entry, by contest_id ("Unknown slate" when the contest isn't in the map)."""
+    if contests is None or not len(contests) or not {"contest_id", "slate_name"} <= set(contests.columns):
+        return pd.Series(UNKNOWN_SLATE, index=entries.index, dtype=object)
+    names = (contests.assign(contest_id=contests["contest_id"].astype(str))
+             .drop_duplicates("contest_id", keep="last").set_index("contest_id")["slate_name"])
+    out = entries["contest_id"].astype(str).map(names)
+    return out.where(out.notna() & (out.astype(str) != ""), UNKNOWN_SLATE).astype(object)

@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from nbadfs import config as nba_config
 from nbadfs import late_swap
 from nbadfs import lineups as nba_lineups
 from nbadfs.config import NBA_CONTEST_TYPES, SALARY_CAP
@@ -16,7 +17,7 @@ from nbadfs.optimizer import InfeasibleError
 from nbadfs.rules import ROSTER_SLOTS, SLOT_POSITIONS, upload_csv_text, validate_lineup
 from nbadfs_app import data
 from nfldfs.sim_eval import contest_metric, lineup_scores
-from nfldfs_app import actions, ui
+from nfldfs_app import actions, ui, view_results
 from nfldfs_app import data as app_data
 from nfldfs_app.view_builder import add_injury_fields, apply_builder_value
 
@@ -417,11 +418,16 @@ def render() -> None:
                                                      else " — click ⟳ Refresh NBA now in the sidebar."))
         _status_messages(run_status, hosted)
         st.caption(f"Next automatic build: {ui.format_refresh(next_build(now))}")
+        st.subheader("📒 My Results")                   # results stay viewable on off days and before a build
+        _results(hosted, now)
         return
 
     labels = [data.slate_label(s) for s in published]
     choice = st.radio("Slate", labels, index=data.default_slate(published, now, data.slate_tips(nba_dir, published)),
                       horizontal=True, key="nba_slate")
+    unbuilt = [data.slate_label(s) for s in (slates or []) if not s.get("published")]
+    if unbuilt:
+        st.caption("Not built yet: " + " · ".join(unbuilt))
     slate = published[labels.index(choice)]
     dg = int(slate["draft_group_id"])
     st.session_state.nba_dg = dg
@@ -478,7 +484,25 @@ def render() -> None:
     with tabs[2]:
         _tweak(sd, key, label, now)
     with tabs[3]:
-        st.caption("NBA results arrive in phase 3.")
+        _results(hosted, now)
+
+
+RESULTS_EMPTY = ("No NBA entries yet. Download your DraftKings entry history (any sport) and your NBA contests "
+                 "appear here. For lineup detail, also download a contest's standings.")
+
+
+def results_profile(contests: pd.DataFrame, entries_path: Path, now) -> view_results.ResultsProfile:
+    return view_results.ResultsProfile(
+        types=NBA_CONTEST_TYPES, season_of=data.nba_season, current_season=data.nba_season(now.date()),
+        key_prefix="nba_", empty_text=RESULTS_EMPTY, entries_path=entries_path,
+        slate_of=lambda e: data.slate_names(e, contests))
+
+
+def _results(hosted: bool, now) -> None:
+    hist = data.history_dir()
+    r = data.load_results(hist)
+    view_results.render_frames(r.entries, r.player_days, hosted,
+                               results_profile(r.contests, hist / "entries.parquet", now))
 
 
 STALE_HINT_LOCAL = "Click ⟳ Refresh NBA now in the sidebar."
@@ -519,6 +543,15 @@ def _sims_note(sd: data.SlateData) -> None:
         st.caption(SIMS_DIFFER)
 
 
+def _record_args(sd: data.SlateData, ids, kind: str) -> dict:
+    """Mac only: remember this download (so results can label it); the hosted copy records nothing."""
+    if app_data.is_hosted():
+        return {}
+    return {"on_click": actions.record_my_build,
+            "args": (list(ids), sd.meta.get("slate_date") or str(sd.meta.get("start", ""))[:10], nba_config.PROCESSED_NBA / "my_builds.parquet"),
+            "kwargs": {"draft_group_id": sd.dg, "kind": kind}}
+
+
 def _recommended(sd: data.SlateData, key: str, now=None) -> None:
     rec = _rec(sd, key)
     if rec.empty:
@@ -550,7 +583,8 @@ def _recommended(sd: data.SlateData, key: str, now=None) -> None:
         st.rerun()
     _watch(sd, ids, key, f"nba_rec_{key}", _to_my_lineup, published=rp is None, now=now)
     st.download_button("⬇ Download for DraftKings", upload_csv_text([ids]), file_name=f"dk_nba_classic_{key}.csv",
-                       mime="text/csv", key=f"nba_dl_{key}")
+                       mime="text/csv", key=f"nba_dl_{key}",
+                       **(_record_args(sd, ids, "repick") if rp is not None else {}))
 
     with st.expander("Alternates (#2 and #3)"):
         for r in (1, 2):
@@ -650,7 +684,8 @@ def _my_lineup(sd: data.SlateData, key: str, label: str, now=None) -> None:
 
     csv = upload_csv_text([status["picked"]]) if status["valid"] else ""
     st.download_button("⬇ Download My Lineup for DraftKings", csv, file_name="dk_nba_classic_my_lineup.csv",
-                       mime="text/csv", disabled=not status["valid"], key="nba_dl_mine")
+                       mime="text/csv", disabled=not status["valid"], key="nba_dl_mine",
+                       **(_record_args(sd, status["picked"], "my_lineup") if status["valid"] else {}))
 
 
 def _my_repick(sd: data.SlateData, key: str, ids, now) -> None:

@@ -136,7 +136,23 @@ Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA p
 - **Matching your real DraftKings entry:** send your actual lineup to 🛠 My Lineup, and the re-pick starts from
   it. Or, on 🔁 Tweak & Rebuild, lock the ⏱ players you really have. Started players can be locked but not excluded
   (they are already in the books).
-- **Not built yet:** NBA results tracking (phase 3).
+- **Slate picker note:** if DraftKings listed a slate that the app hasn't built yet, a gray line under the picker says
+  "Not built yet: …" with the slate names. They show up after the next build.
+
+### 📒 My Results (NBA)
+The 🏀 NBA page has its own **📒 My Results** tab. It looks and works like the NFL one.
+- **One download fills both sports.** Download your DraftKings **entry history** once (from any sport). The app
+  files your NFL rows under 🏈 and your NBA rows under 🏀, with fee, winnings, place and points.
+- **Standings add the lineup.** When you download an NBA contest's standings, the app adds your lineup, your
+  actual vs. projected points, and whether it was the app's lineup. This works if you download a contest's standings
+  within a week of the games. If a file matches neither sport's slates, it is set aside and the sidebar says why.
+- **Filters:** **Season** (NBA seasons run October to June and read like "2026-27"), **Contest type**, and **Slate**
+  (Main, Early, Late and so on). **Unknown slate** means the app never saw that contest in the DraftKings lobby.
+- **Lineup labels:** **Recommended …** or **Alternate …** (one of the app's lineups), **My Lineup build** and
+  **Late-swap re-pick** (only for lineups you downloaded on the Mac, since the phone can't remember downloads),
+  **Not from the app**, and **No standings imported** (the entry is known from the entry history only).
+- **Off days:** you can open My Results on days with no NBA slate.
+- **Editing is Mac-only.** Typing winnings or adding an entry by hand works on the Mac; the phone is read-only.
 
 ## 🩹 Injuries
 Works the same on the 🏈 NFL and 🏀 NBA pages.

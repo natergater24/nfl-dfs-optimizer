@@ -35,3 +35,6 @@ NBA_CONTEST_TYPES = _nba_contest_types()
 PUBLISHED_NBA = _nfl.PUBLISHED / "nba"
 PROCESSED_NBA = _nfl.PROCESSED / "nba"
 RAW_NBA = _nfl.RAW / "nba"
+ARCHIVE_NBA = PROCESSED_NBA / "archive"       # every build's lineups/pool/meta, kept for results matching
+HISTORY_NBA = _nfl.HISTORY / "nba"
+ARCHIVE_DAYS = 60

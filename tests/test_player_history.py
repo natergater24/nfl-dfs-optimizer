@@ -98,3 +98,12 @@ def test_slate_rows_leave_out_lean_out_questionable_players():
     assert out_name not in set(rows["name"]) and q_name in set(rows["name"])
     assert (rows["median"] > 0).all()
     assert len(ph.slate_rows(p.drop(columns=["recommendable"]), "2026-10-25")) == len(rows) + 1  # old pools
+
+
+def test_search_matchup_label_nfl_and_blank():
+    pw = ph.slate_rows(_pool(), "2026-10-18")
+    row = pw[pw["name"] == "AAA QB1"].iloc[0]
+    _, t = ph.search(pw, None, "AAA QB1")
+    assert t.iloc[0]["Matchup"] == f"vs {row.opp} · {row.mu_label}" and row.mu_label
+    _, t = ph.search(pw.assign(mu_label=""), None, "AAA QB1")       # NBA rows carry no matchup label
+    assert t.iloc[0]["Matchup"] == f"vs {row.opp}"

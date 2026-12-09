@@ -1,6 +1,6 @@
 # NBA My Results (NBA phase 3) — Design
 
-**Date:** 2026-12-09 · **Status:** Draft, awaiting Nathan's approval
+**Date:** 2026-12-09 · **Status:** Built 2026-12-09 (branch nba-phase3); first real NBA files pending (§6)
 **Builds on:** `2026-10-23-nba-optimizer-design.md` (§6 phase 3), `2026-10-16-my-results-design.md` (NFL My Results — same rules, same look)
 
 ## 1. Intent
