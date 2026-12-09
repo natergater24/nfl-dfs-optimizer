@@ -816,10 +816,14 @@ def _prune_nba_archive(day: dt.date) -> None:
     cutoff = day - dt.timedelta(days=nba_config.ARCHIVE_DAYS)
     for f in root.iterdir():
         try:
-            if dt.date.fromisoformat(f.name[:10]) < cutoff:
-                f.unlink()
-        except (ValueError, OSError):
+            old = dt.date.fromisoformat(f.name[:10]) < cutoff
+        except ValueError:
             continue
+        if old:
+            try:
+                f.unlink()
+            except OSError:
+                log.warning("could not delete old NBA archive file %s", f, exc_info=True)
 
 
 def _nba_odds_path() -> Path:

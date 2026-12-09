@@ -1267,6 +1267,7 @@ def _stamp_builds(monkeypatch, offsets_h):
         at = (first + _dt.timedelta(hours=offsets_h[n["i"]])).replace(tzinfo=run_pipeline.nba_vegas.ET)
         res["meta"]["built_at_utc"] = at.astimezone(_dt.timezone.utc).isoformat(timespec="seconds")
         res["lineups"] = res["lineups"].assign(rank=res["lineups"]["rank"] + 100 * n["i"])   # distinct lineups
+        res["pool"] = res["pool"].assign(build_no=n["i"])                                    # marks which build a pool came from
         n["i"] += 1
         return res
     monkeypatch.setattr(nb, "build_slate", wrapped)
@@ -1282,15 +1283,17 @@ def test_nba_build_archives_lineups_and_pool(nba_env, monkeypatch):
     _one_slate(monkeypatch)
     _stamp_builds(monkeypatch, [-5, -3])
     _run_nba()
-    first_pool = pd.read_parquet(tmp_path / "archive" / f"{NBA_DAY}_155547_pool.parquet")
+    pool_p = tmp_path / "archive" / f"{NBA_DAY}_155547_pool.parquet"
+    first_pool = pd.read_parquet(pool_p)
     _run_nba()
     lin = pd.read_parquet(tmp_path / "archive" / f"{NBA_DAY}_155547_lineups.parquet")
     assert lin["built_at"].nunique() == 2
-    assert (tmp_path / "archive" / f"{NBA_DAY}_155547_pool.parquet").exists()
+    assert pool_p.exists()
     meta = json.loads((tmp_path / "archive" / f"{NBA_DAY}_155547_meta.json").read_text())
     assert meta["slate_date"] == NBA_DAY and meta["draft_group_id"] == 155547 and set(meta) == {
         "slate_date", "draft_group_id", "name", "start"}
-    assert len(first_pool)
+    assert len(first_pool) and set(first_pool["build_no"]) == {0}
+    assert set(pd.read_parquet(pool_p)["build_no"]) == {1}      # the archived pool is the second (pre-tip) build's
 
 
 def test_nba_post_tip_build_keeps_pre_tip_pool(nba_env, monkeypatch):
