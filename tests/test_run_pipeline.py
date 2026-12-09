@@ -532,7 +532,7 @@ EH_HEADER = ('"Sport","Game_Type","Entry_Key","Entry","Contest_Key","Contest_Dat
              '"Winnings_Non_Ticket","Winnings_Ticket","Contest_Entries","Entry_Fee","Prize_Pool","Places_Paid"\n')
 EH_ROW = ('"NFL","Classic",5295086450,"NFL GIANT $25 Double Up [Single Entry]",196672055,"2026-10-18 13:00:00",'
           '430,141.98,"$50.00","$0.00",2758,"$25.00","$60,000.00",1200\n')
-EH_NBA = '"NBA","Classic",1,"x",2,"2026-10-18 19:00:00",5,1.0,"$0.00","$0.00",100,"$5.00","$1.00",20\n'
+EH_NBA = '"NHL","Classic",1,"x",2,"2026-10-18 19:00:00",5,1.0,"$0.00","$0.00",100,"$5.00","$1.00",20\n'
 EH_NAME = "draftkings-contest-entry-history.csv"
 
 

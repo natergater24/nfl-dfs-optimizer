@@ -31,7 +31,7 @@ def test_read_entry_history_sample(tmp_path):
 
 def test_read_entry_history_skips_other_games_and_parses_money(tmp_path):
     rows, skipped = ent.read_entry_history(_file(tmp_path, ROW, NBA, SHOW, BIG))
-    assert skipped == 2 and list(rows.entry_id) == ["5295086450", "7"]
+    assert skipped == 1 and list(rows.entry_id) == ["5295086450", "7"]
     assert rows.iloc[1].winnings == 1244.5 and rows.iloc[1].entry_fee == 1000.0
 
 
@@ -103,3 +103,26 @@ def test_merge_typed_blank_name_not_replaced(tmp_path):
     rows, _ = ent.read_entry_history(_file(tmp_path, ROW))
     e = ent.merge_entry_history(path, rows).iloc[0]
     assert e.contest_name == "" and e.contest_type == ""
+
+
+NBA_SHOW = '"NBA","Showdown Captain Mode",11,"NBA Showdown",12,"2026-10-18 20:00:00",9,80.0,"$0.00","$0.00",100,"$3.00","$200.00",20\n'
+NHL = '"NHL","Classic",13,"NHL thing",14,"2026-10-18 19:00:00",9,80.0,"$0.00","$0.00",100,"$3.00","$200.00",20\n'
+
+
+def _nba(i):
+    return f'"NBA","Classic",{20 + i},"NBA $5 Splash",{30 + i},"2026-10-18 19:00:00",5,100.0,"$0.00","$0.00",100,"$5.00","$400.00",20\n'
+
+
+def test_entry_history_by_sport(tmp_path):
+    nfl = [ROW, BIG]
+    p = _file(tmp_path, *nfl, _nba(1), _nba(2), _nba(3), NBA_SHOW, NHL)
+    rows, other = ent.read_entry_history(p)
+    assert len(rows) == 2 and other == 2
+    rows, other = ent.read_entry_history(p, "NBA")
+    assert len(rows) == 3 and other == 2 and set(rows.contest_type) == {"single_entry"}
+
+
+def test_nba_contest_keywords():
+    assert ent.guess_contest_type("NBA $5 Splash [Single Entry]") == "single_entry"
+    assert ent.guess_contest_type("NBA $20K Fadeaway") == "tournament"
+    assert ent.guess_contest_type("NBA $1M Mega 8's") == "large_tournament"

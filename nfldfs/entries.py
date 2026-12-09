@@ -29,7 +29,10 @@ SLOT_POSITIONS = {"QB": ("QB",), "RB": ("RB",), "WR": ("WR",), "TE": ("TE",), "F
 TYPE_KEYWORDS = (("head-to-head", "h2h"), ("h2h", "h2h"), ("50/50", "fifty_fifty"), ("double up", "double_up"),
                  ("triple up", "multiplier_3x"), ("quintuple", "multiplier_5x"), ("10x", "multiplier_10x"),
                  ("millionaire", "large_tournament"), ("single entry", "single_entry"),
-                 ("3 entry max", "single_entry"), ("3-max", "single_entry"))
+                 ("3 entry max", "single_entry"), ("3-max", "single_entry"),
+                 ("splash", "single_entry"), ("fadeaway", "tournament"), ("box out", "tournament"),
+                 ("mega 8", "large_tournament"))
+ENTRY_HISTORY_SPORTS = ("NFL", "NBA")
 LARGE_FIELD = 20_000
 ENTRY_HISTORY_COLUMNS = ["Sport", "Game_Type", "Entry_Key", "Entry", "Contest_Key", "Contest_Date_EST", "Place",
                          "Points", "Winnings_Non_Ticket", "Winnings_Ticket", "Contest_Entries", "Entry_Fee",
@@ -109,7 +112,8 @@ def match_lineup_ids(pairs, snapshot: pd.DataFrame) -> list:
     return ids
 
 
-def lineup_source(ids, slate_lineups, my_builds=None, prefer: str = "") -> str:
+def lineup_source(ids, slate_lineups, my_builds=None, prefer: str = "", types: dict | None = None) -> str:
+    types = CONTEST_TYPES if types is None else types
     if not ids or any(i is None for i in ids):
         return "Not from the app"
     target = frozenset(int(i) for i in ids)
@@ -123,12 +127,13 @@ def lineup_source(ids, slate_lineups, my_builds=None, prefer: str = "") -> str:
         groups.sort(key=lambda g: g[0][1] != prefer)              # the entry's own contest type first
         for (_, key, rank), g in groups:
             if frozenset(int(x) for x in g["dk_id"]) == target:
-                label = CONTEST_TYPES.get(key, {}).get("label", key)
+                label = types.get(key, {}).get("label", key)
                 return f"Recommended {label}" if int(rank) == 0 else f"Alternate #{int(rank) + 1} · {label}"
     if my_builds is not None and len(my_builds):
-        for players in my_builds["players"]:
+        kinds = my_builds["kind"] if "kind" in my_builds.columns else pd.Series("my_lineup", index=my_builds.index)
+        for players, kind in zip(my_builds["players"], kinds):
             if frozenset(int(x) for x in str(players).split(",") if x) == target:
-                return "My Lineup build"
+                return "Late-swap re-pick" if kind == "repick" else "My Lineup build"
     return "Not from the app"
 
 
@@ -186,14 +191,16 @@ def _money(series: pd.Series) -> pd.Series:
     return pd.to_numeric(series.astype(str).str.replace(r"[$,\s]", "", regex=True), errors="coerce")
 
 
-def read_entry_history(path) -> tuple[pd.DataFrame, int]:
+def read_entry_history(path, sport: str = "NFL") -> tuple[pd.DataFrame, int]:
     df = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     df.columns = [c.strip() for c in df.columns]
     missing = [c for c in ENTRY_HISTORY_REQUIRED if c not in df.columns]
     if missing:
         raise ValueError(f"This doesn't look like a DraftKings entry-history file (missing columns: {missing})")
-    keep = (df["Sport"].str.strip() == "NFL") & (df["Game_Type"].str.strip() == "Classic")
-    skipped = int((~keep).sum())
+    classic = df["Game_Type"].str.strip() == "Classic"
+    sports = df["Sport"].str.strip()
+    keep = (sports == sport) & classic
+    skipped = int((~(sports.isin(ENTRY_HISTORY_SPORTS) & classic)).sum())
     df = df[keep]
     field = pd.to_numeric(df["Contest_Entries"].str.replace(",", ""), errors="coerce")
     names = df["Entry"].str.strip()
@@ -311,13 +318,13 @@ def summary(entries: pd.DataFrame) -> dict:
             "waiting": int(len(e) - len(done))}
 
 
-def type_label(key: str) -> str:
-    return CONTEST_TYPES.get(key, {}).get("label") or ("Type not set" if not key else key)
+def type_label(key: str, types: dict | None = None) -> str:
+    return (CONTEST_TYPES if types is None else types).get(key, {}).get("label") or ("Type not set" if not key else key)
 
 
-def summary_by_type(entries: pd.DataFrame) -> list[dict]:
+def summary_by_type(entries: pd.DataFrame, types: dict | None = None) -> list[dict]:
     if not len(entries):
         return []
     e = _coerce(entries)
-    return [{"contest_type": key, "label": type_label(key), **summary(g)}
+    return [{"contest_type": key, "label": type_label(key, types), **summary(g)}
             for key, g in e.groupby("contest_type", sort=False)]
