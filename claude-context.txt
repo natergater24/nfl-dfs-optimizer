@@ -226,8 +226,7 @@ Docs brought up to date against the code (USER_MANUAL, README, specs, plans). Cu
 - Entry-history and standings downloads are imported automatically and MOVED out of Downloads into
   data/raw/entry_history/ and data/raw/standings/ (skipped ones into .../skipped) - by design.
 - NBA: phase 1 live; LaunchAgents nba_afternoon (14:00) and nba_evening (18:30) installed. Phase 2 (graying started
-  games, refresh warning, late swap) is planned in docs/superpowers/plans/2026-10-25-nba-phase2.md but NOT built;
-  phase 3 (NBA My Results) not built.
+  games, refresh warning, late swap) is built (see 2026-12-08 section below); phase 3 (NBA My Results) not built.
 - Desktop launcher ~/Desktop/Launch_NFL_DFS.command (scripts/make_desktop_launcher.sh) runs launch.sh: local app at
   http://localhost:8502.
 - Sleep: scripts/run_stage.sh runs caffeinate -dimsu for the run (works on battery); a closed lid on battery still sleeps.
@@ -235,3 +234,22 @@ Docs brought up to date against the code (USER_MANUAL, README, specs, plans). Cu
 - Hosted app: after code changes Streamlit Cloud may need Manage app -> Reboot app (stale modules).
 - Earlier OUTSTANDING items now done: schedule install, pmset, launcher, GitHub push, Streamlit deploy, injury live check,
   My Results real-file check. Still open: Showdown, red-zone shares, Sleeper blend, NBA phases 2 and 3.
+
+2026-12-08 NBA phase 2 (late swap) - branch nba-phase2, plan docs/superpowers/plans/2026-10-25-nba-phase2.md
+- Slate memory: processed/nba/slates.json remembers today's slates after tip (each has a "day" field); a remembered
+  slate missing from the DK lobby is still re-downloaded by id and rebuilt; if its salary download fails the good
+  same-day build stays published (not pruned). A new day starts fresh (old slates dropped and folders pruned).
+- Build meta: build_meta.json gets a `games` list (game, away, home, tip naive ET ISO, total, home_spread; null when
+  no line) and `n_games`. Older builds without it fall back to the slate start.
+- nbadfs/late_swap.py: started_games(pool, now), in_progress_ids, started_constraints (fixed slots for started
+  players), repick(...) re-solves with started players fixed in their slots; if infeasible under the app minimum it
+  retries with min_salary=0 and the page says so. Never suggests Doubtful/Out/IR; locked started players allowed.
+- Engine: solve_lineup(fixed=) pins players to slots; injury_backups(fixed=, exclude=) so backups skip started players.
+- nbadfs_app/data.py: now_et() (env NBA_NOW_ET overrides, for testing), default_slate(slates, now, tips=),
+  slate_tips, games_table, stale_warning, rebuilt_after_tip(meta, now) -> "AWAY @ HOME" of the first started game
+  when the build is newer than that tip (page warns on Recommended, and on Tweak & Rebuild unless nba_my_sent),
+  slate_label (uses _clock), _meta_games (returns [] for non-dict meta).
+- Session keys: nba_repick_{dg}_{key} (the re-picked Recommended lineup per slate and contest),
+  nba_repick_{dg}_{key}_mine (a My Lineup re-pick; "before" = his lineup, restored by Back), nba_my_sent (set
+  whenever a lineup is put into My Lineup; cleared on slate change).
+- Status: Tasks 1-4 built and reviewed; live-night check (plan Task 5) pending.

@@ -61,3 +61,24 @@ def test_locks_excludes_uniqueness():
         OPT.solve_lineup(pool, obj, locks=[cheap], excludes=[cheap])
     with pytest.raises(OPT.InfeasibleError):
         OPT.solve_lineup(pool, obj, min_salary=50_001)
+
+
+def test_fixed_slot_honored():
+    pool = slate_pool()
+    obj = pool["median"].to_numpy()
+    swing = pool[pool["positions"] == "SG/SF"].sort_values("median")
+    d = int(swing["dk_id"].iat[0])                                   # a weak SG/SF the optimizer wouldn't pick
+    ids = OPT.solve_lineup(pool, obj, fixed={"F": d})
+    assert ids[ROSTER_SLOTS.index("F")] == d
+    _check(pool, ids)
+    # fixed wins over Out and over excludes (a started player stays put)
+    pool.loc[pool.dk_id == d, ["playable", "status"]] = [False, "O"]
+    ids = OPT.solve_lineup(pool, obj, fixed={"F": d}, excludes=[d])
+    assert ids[ROSTER_SLOTS.index("F")] == d
+
+
+def test_fixed_ineligible_slot_raises():
+    pool = slate_pool()
+    pg = int(pool.loc[pool["positions"] == "PG", "dk_id"].iat[0])
+    with pytest.raises(OPT.InfeasibleError, match="can't play C"):
+        OPT.solve_lineup(pool, pool["median"].to_numpy(), fixed={"C": pg})

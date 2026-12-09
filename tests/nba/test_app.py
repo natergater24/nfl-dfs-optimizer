@@ -36,7 +36,7 @@ def nba_pub(tmp_path_factory):
     pub = tmp_path_factory.mktemp("published")
     for s in SLATES[:2]:
         r = {**res, "meta": {**res["meta"], "draft_group_id": s["draft_group_id"], "name": s["name"],
-                             "start": s["start"], "games": s["games"], "odds_remaining": "463"}}
+                             "start": s["start"], "n_games": s["games"], "odds_remaining": "463"}}
         B.write_published(r, pub / "nba" / str(s["draft_group_id"]))
     (pub / "nba" / "slates.json").write_text(json.dumps(SLATES))
     (pub / "nba" / "run_status.json").write_text(json.dumps({"stage": "nba", "ok": True, "steps": []}))
@@ -47,6 +47,7 @@ def _app(monkeypatch, pub, hosted):
     monkeypatch.setenv("NFLDFS_PUBLISHED", str(pub))
     monkeypatch.setenv("NFLDFS_FORCE_HOSTED", hosted)
     monkeypatch.setenv("NFLDFS_NO_COMPONENT", "1")
+    monkeypatch.setenv("NBA_NOW_ET", "2026-10-23T12:00:00")          # before the fixture's first tip (7:00 PM)
     at = AppTest.from_file(PAGE, default_timeout=60)
     at.run()
     return at
@@ -153,7 +154,8 @@ def test_tweak_rebuild_excludes_player(monkeypatch, nba_pub):
     rec = sd.lineups[(sd.lineups.contest_key == key) & (sd.lineups["rank"] == 0)]
     gone = int(rec.dk_id.iloc[0])
     label = views.player_label(sd.pool.set_index("dk_id").loc[gone], gone)
-    at.multiselect(key="nba_excludes").set_value([label]).run()
+    assert label in at.multiselect(key="nba_excludes").options              # shown by label, selected by dk_id
+    at.multiselect(key="nba_excludes").set_value([gone]).run()
     at.button(key="nba_rebuild").click().run()
     assert not at.exception
     rb = at.session_state["nba_rebuilt"]
@@ -418,3 +420,574 @@ def test_nba_page_loads_without_injury_data(monkeypatch, nba_pub, tmp_path):
     out = sd.pool[~sd.pool.playable.astype(bool)].iloc[0]
     assert views.player_label(out).endswith(" · OUT")                       # old builds keep the old label
     assert all(r["inj"] == "" for r in views.builder_records(sd.pool, {"median": 1.0}))
+
+
+# ── slate choice after tip-off, games list, refresh warning ────────────────────────────────────────────
+
+def _games(*rows):
+    """meta "games" entries from (away, home, "HH:MM", total, home_spread) on 2026-10-25."""
+    return [{"game": f"{a}@{h}", "away": a, "home": h, "tip": f"2026-10-25T{t}:00", "total": tot,
+             "home_spread": sp} for a, h, t, tot, sp in rows]
+
+
+TIP_SLATES = [{"draft_group_id": 1, "name": "Early", "start": "2026-10-25T17:00:00", "games": 2, "published": True},
+              {"draft_group_id": 2, "name": "Main", "start": "2026-10-25T19:00:00", "games": 2, "published": True},
+              {"draft_group_id": 3, "name": "Late", "start": "2026-10-25T21:00:00", "games": 2, "published": True}]
+TIPS = {1: _games(("ORL", "MIA", "17:00", 224.5, -1.5), ("BOS", "NYK", "19:30", 219.0, 3.0)),
+        2: _games(("ORL", "MIA", "19:00", 224.5, -1.5), ("DEN", "LAL", "22:00", None, None)),
+        3: _games(("PHX", "SAC", "21:00", 230.0, 0.0), ("DEN", "LAL", "22:30", 228.5, 2.5))}
+
+
+def _n(h, m=0):
+    return dt.datetime(2026, 10, 25, h, m)
+
+
+def test_default_slate_rules():
+    from nbadfs_app.data import default_slate
+    tips = {dg: [g["tip"] for g in gs] for dg, gs in TIPS.items()}
+    assert default_slate(TIP_SLATES, _n(16), tips) == 0           # Early still to come
+    assert default_slate(TIP_SLATES, _n(17, 30), tips) == 1       # Early tipped -> earliest untipped: Main
+    assert default_slate(TIP_SLATES, _n(20), tips) == 2           # Late hasn't tipped
+    assert default_slate(TIP_SLATES, _n(21, 30), tips) == 2       # all started; Late latest with an untipped game
+    assert default_slate(TIP_SLATES, _n(22, 10), tips) == 2       # Main and Late still have games to play -> Late
+    assert default_slate(TIP_SLATES, _n(23), tips) == 2           # every game started -> latest-starting
+
+
+def test_default_slate_prefers_slate_with_games_left():
+    from nbadfs_app.data import default_slate
+    tips = {1: ["2026-10-25T17:00:00", "2026-10-25T23:00:00"], 2: ["2026-10-25T19:00:00"],
+            3: ["2026-10-25T21:00:00"]}
+    assert default_slate(TIP_SLATES, _n(22), tips) == 0           # only Early still has a game to play
+
+
+def test_slate_tips_reads_build_meta(tmp_path):
+    from nbadfs_app.data import slate_tips
+    for dg, games in TIPS.items():
+        (tmp_path / str(dg)).mkdir()
+        (tmp_path / str(dg) / "build_meta.json").write_text(json.dumps({"games": games, "n_games": 2}))
+    (tmp_path / "4").mkdir()
+    (tmp_path / "4" / "build_meta.json").write_text(json.dumps({"games": 3}))      # an old build: int games
+    tips = slate_tips(tmp_path, [*TIP_SLATES, {"draft_group_id": 4}, {"draft_group_id": 5}])
+    assert tips[2] == ["2026-10-25T19:00:00", "2026-10-25T22:00:00"]
+    assert 4 not in tips and 5 not in tips
+
+
+def test_started_uses_eastern_time_not_utc():
+    from nbadfs_app import data
+    now_utc = dt.datetime(2026, 10, 25, 19, 0, tzinfo=dt.timezone.utc)     # 3:00 PM ET
+    meta = {"games": TIPS[2]}
+    assert not data.games_table(meta, now_utc)["started"].any()
+    tips = {dg: [g["tip"] for g in gs] for dg, gs in TIPS.items()}
+    assert data.default_slate(TIP_SLATES, now_utc, tips) == 0
+
+
+def test_now_et_env_override_and_naive(monkeypatch):
+    from nbadfs_app import data
+    monkeypatch.setenv("NBA_NOW_ET", "2026-10-25T20:15:00")
+    assert data.now_et() == _n(20, 15)
+    monkeypatch.delenv("NBA_NOW_ET")
+    now = data.now_et()
+    assert now.tzinfo is None
+    real = dt.datetime.now(EASTERN).replace(tzinfo=None)
+    assert abs((real - now).total_seconds()) < 60
+
+
+def test_games_table_grays_started():
+    from nbadfs_app import data
+    t = data.games_table({"games": TIPS[1] + TIPS[3][:1]}, _n(18))
+    assert list(t.columns) == ["Tip", "Game", "Total", "Spread", "started"]
+    assert list(t["Tip"]) == ["5:00 PM", "7:30 PM", "9:00 PM"]
+    assert list(t["Game"]) == ["ORL @ MIA", "BOS @ NYK", "PHX @ SAC"]
+    assert list(t["Total"]) == ["224.5", "219", "230"]
+    assert list(t["Spread"]) == ["MIA −1.5", "BOS −3", "PK"]
+    assert list(t["started"]) == [True, False, False]
+    t2 = data.games_table({"games": TIPS[2]}, _n(18))
+    assert list(t2["Total"]) == ["224.5", "—"] and list(t2["Spread"]) == ["MIA −1.5", "—"]
+    assert data.games_table({"games": 3}, _n(18)).empty                    # an old build
+    assert data.games_table({}, _n(18)).empty
+
+
+def test_stale_warning_copy_and_none():
+    from nbadfs_app import data
+    meta = {"built_at_utc": "2026-10-25T22:30:00+00:00",                    # 6:30 PM ET
+            "games": _games(("ORL", "MIA", "19:00", 224.5, -1.5), ("DEN", "LAL", "21:30", None, None))}
+    assert data.stale_warning(meta, _n(20)) == ("⚠ Built before ORL @ MIA tipped off (7:00 PM ET) — "
+                                                "refresh for the latest news.")
+    assert data.stale_warning(meta, _n(22)).startswith("⚠ Built before DEN @ LAL tipped off (9:30 PM ET)")
+    assert data.stale_warning(meta, _n(18, 45)) is None
+    assert data.stale_warning({**meta, "built_at_utc": "2026-10-26T02:00:00+00:00"}, _n(22)) is None
+    assert data.stale_warning({"games": meta["games"]}, _n(22)) is None
+
+
+def _stale_pub(src, tmp_path, built_utc):
+    import shutil
+    pub = tmp_path / "stale"
+    shutil.copytree(src, pub)
+    for s in SLATES[:2]:
+        p = pub / "nba" / str(s["draft_group_id"]) / "build_meta.json"
+        meta = json.loads(p.read_text())
+        meta["built_at_utc"] = built_utc
+        p.write_text(json.dumps(meta))
+    return pub
+
+
+def test_page_shows_games_and_warning(monkeypatch, nba_pub, tmp_path):
+    from nbadfs_app import data
+    src, res = nba_pub
+    pub = _stale_pub(src, tmp_path, "2026-10-23T22:30:00+00:00")          # built 6:30 PM ET
+    monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 19, 30))
+    at = _app(monkeypatch, pub, "1")
+    assert not at.exception
+    assert at.radio(key="nba_slate").value == "Night · 9:30 PM ET · 3 games"    # Main tipped at 7:00
+    md = " ".join(m.value for m in at.markdown)
+    assert "Games" in md and "7:00 PM · ATL @ CHA" in md and "8:00 PM · DET @ MIA" in md
+    assert "opacity:0.4" in md and "started" in md
+    stale = [w.value for w in at.warning if "Built before" in w.value]   # Streamlit shows the leading ⚠ as the icon
+    assert len(stale) == 1 and "(7:00 PM ET)" in stale[0] and "Get latest" in stale[0]
+    local = _app(monkeypatch, pub, "0")
+    assert any("Refresh NBA now" in w.value for w in local.warning if "Built before" in w.value)
+    monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 18, 45))
+    early = _app(monkeypatch, pub, "1")
+    assert early.radio(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
+    assert not any("Built before" in w.value for w in early.warning)
+    assert "opacity:0.4" not in " ".join(m.value for m in early.markdown)
+
+
+# ── late swap on the page ───────────────────────────────────────────────────────────────────────────────
+# The fixture's games tip at 7:00 PM ET (five games) and 8:00 PM ET (DET@MIA) on 2026-10-23.
+
+REPICK = "🔄 Re-pick open games"
+
+
+LATE = {"ATL@CHA": "19:00", "DAL@IND": "19:00"}                     # the other games move to 9:00 PM
+
+
+@pytest.fixture(scope="module")
+def nba_late(nba_pub, tmp_path_factory):
+    """nba_pub with only ATL@CHA and DAL@IND tipping at 7:00 PM and the other four games at 9:00 PM, so a
+    7:30 PM re-pick has open spots to change; one open player of the single-entry #1 and #2 lineups is ruled
+    Out after the build, so a re-pick must change him."""
+    import shutil
+
+    from nfldfs.injuries import classify
+    src, _ = nba_pub
+    pub = tmp_path_factory.mktemp("nba_late")
+    shutil.copytree(src, pub, dirs_exist_ok=True)
+    for s in SLATES[:2]:
+        folder = pub / "nba" / str(s["draft_group_id"])
+        pool = pd.read_parquet(folder / "pool.parquet")
+        pool["tip"] = [f"2026-10-23T{LATE.get(g, '21:00')}:00" for g in pool["game"]]
+        lus = pd.read_parquet(folder / "lineups.parquet")
+        game = pool.set_index("dk_id")["game"]
+        for rank in (0, 1):
+            lu = lus[(lus.contest_key == "single_entry") & (lus["rank"] == rank)].dk_id.astype(int)
+            gone = next(d for d in lu if game[d] not in LATE)
+            pool.loc[pool.dk_id.astype(int) == gone, ["status", "playable"]] = ["O", False]
+        classify(pool).to_parquet(folder / "pool.parquet")
+        meta = json.loads((folder / "build_meta.json").read_text())
+        meta["built_at_utc"] = "2026-10-23T19:00:00+00:00"            # a fresh cache key for the regenerated sims
+        meta.pop("sims_fingerprint", None)
+        for g in meta["games"]:
+            g["tip"] = f"2026-10-23T{LATE.get(g['game'], '21:00')}:00"
+        (folder / "build_meta.json").write_text(json.dumps(meta))
+    return pub
+
+
+def _at(monkeypatch, pub, now):
+    from nbadfs_app import data
+    monkeypatch.setattr(data, "now_et", lambda: now)
+    return _app(monkeypatch, pub, "1")
+
+
+def _started(pool, now):
+    from nbadfs.late_swap import in_progress_ids
+    return in_progress_ids(pool, now)
+
+
+def test_repick_button_only_after_tip(monkeypatch, nba_pub):
+    pub, _ = nba_pub
+    before = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 18, 45))
+    assert not before.exception
+    assert not any(b.label == REPICK for b in before.button)
+    assert not any("⏱" in str(o) for o in before.multiselect(key="nba_locks").options)
+    after = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 19, 30))
+    assert not after.exception
+    btn = after.button(key="nba_repick_btn_single_entry")
+    assert btn.label == REPICK and not btn.disabled
+
+
+def test_repick_replaces_shown_lineup_and_download(monkeypatch, nba_late):
+    from nbadfs_app import data, views
+    pub = nba_late
+    sent = []
+    real = views.upload_csv_text
+    monkeypatch.setattr(views, "upload_csv_text", lambda rows: sent.append([list(r) for r in rows]) or real(rows))
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    at = _at(monkeypatch, pub, now)
+    dg = at.session_state["nba_dg"]
+    sd = data.load_slate(pub / "nba", dg)
+    rec = sd.lineups[(sd.lineups.contest_key == "single_entry") & (sd.lineups["rank"] == 0)].dk_id.astype(int).tolist()
+    started = _started(sd.pool, now)
+    assert sent[0] == [rec]                                       # ⭐ Recommended renders (and downloads) first
+    sent.clear()
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    rp = at.session_state[f"nba_repick_{dg}_single_entry"]
+    assert len(rp["ids"]) == 8 and rp["ids"] != rec
+    for k, d in enumerate(rec):                                   # started players stay in their slots
+        if d in started:
+            assert rp["ids"][k] == d
+    assert not (set(rp["ids"]) - set(rec)) & started             # nothing new from a started game
+    assert sent[0] == [rp["ids"]]                                 # the download is the shown lineup
+    shown = at.dataframe[0].value
+    assert any(str(p).startswith("⏱ ") for p in shown["Player"])
+    md = "\n".join(m.value for m in at.markdown)
+    assert "In:" in md and "Out:" in md
+    assert any("Kept" in x.value for x in [*at.info, *at.caption])          # the re-pick's message is shown
+    sent.clear()
+    at.button(key="nba_repick_back_single_entry").click().run()
+    assert not at.exception and f"nba_repick_{dg}_single_entry" not in at.session_state
+    assert sent[0] == [rec]
+
+
+def test_repick_session_cleared_on_slate_change(monkeypatch, nba_late):
+    pub = nba_late
+    at = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 19, 30))
+    dg = at.session_state["nba_dg"]
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert f"nba_repick_{dg}_single_entry" in at.session_state
+    at.radio(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
+    assert not at.exception and at.session_state["nba_dg"] != dg
+    assert f"nba_repick_{dg}_single_entry" not in at.session_state
+
+
+def test_repick_uses_my_lineup_when_sent(monkeypatch, nba_late):
+    from nbadfs_app import data, views
+    pub = nba_late
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    at = _at(monkeypatch, pub, now)
+    dg = at.session_state["nba_dg"]
+    sd = data.load_slate(pub / "nba", dg)
+    rec = sd.lineups[(sd.lineups.contest_key == "single_entry") & (sd.lineups["rank"] == 1)].dk_id.astype(int).tolist()
+    at.session_state["nba_my_ids"] = rec                         # Nathan sent the #2 lineup to My Lineup
+    at.run()
+    started = _started(sd.pool, now)
+    at.button(key="nba_repick_btn_mine_single_entry").click().run()
+    assert not at.exception
+    mine = at.session_state["nba_my_ids"]
+    assert len(mine) == 8 and mine != rec
+    for k, d in enumerate(rec):
+        if d in started:
+            assert mine[k] == d
+    assert not (set(mine) - set(rec)) & started
+    assert at.session_state[f"nba_repick_{dg}_single_entry_mine"]["before"] == rec
+    at.button(key="nba_repick_back_mine_single_entry").click().run()
+    assert at.session_state["nba_my_ids"] == rec
+    assert views.on_screen_lineup(sd, "single_entry", rec, sent=True) == rec
+
+
+def test_repick_button_disabled_when_all_started(monkeypatch, nba_pub):
+    from nbadfs.late_swap import ALL_STARTED
+    pub, _ = nba_pub
+    at = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 20, 30))
+    assert not at.exception
+    assert at.button(key="nba_repick_btn_single_entry").disabled
+    assert any(ALL_STARTED in c.value for c in at.caption)
+
+
+def test_repick_infeasible_shows_error(monkeypatch, nba_pub):
+    from nbadfs import late_swap
+    from nbadfs.optimizer import InfeasibleError
+    pub, _ = nba_pub
+
+    def boom(*a, **k):
+        raise InfeasibleError("Can't re-pick around the 7 started player(s)")
+    monkeypatch.setattr(late_swap, "repick", boom)
+    at = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 19, 30))
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    assert any("Can't re-pick" in e.value for e in at.error)
+
+
+def test_tweak_lists_in_progress_as_lock_only(monkeypatch, nba_late):
+    from nbadfs_app import data, views
+    monkeypatch.setattr(views, "REBUILD_CANDIDATES", 3)
+    pub = nba_late
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    at = _at(monkeypatch, pub, now)
+    dg = at.session_state["nba_dg"]
+    sd = data.load_slate(pub / "nba", dg)
+    started = _started(sd.pool, now)
+    locks = list(at.multiselect(key="nba_locks").options)
+    excl = list(at.multiselect(key="nba_excludes").options)
+    by = sd.pool.set_index("dk_id")
+    for d in started:
+        assert views.player_label(by.loc[d], d, started) in locks
+        assert not any(o.startswith(by.at[d, "name"] + " ·") or o.startswith("⏱ " + by.at[d, "name"])
+                       for o in excl)
+    assert any(o.startswith("⏱ ") for o in locks) and not any(o.startswith("⏱ ") for o in excl)
+    rec = sd.lineups[(sd.lineups.contest_key == "single_entry") & (sd.lineups["rank"] == 0)].dk_id.astype(int).tolist()
+    open_ids = [d for d in rec if d not in started]
+    gone = open_ids[0]
+    at.multiselect(key="nba_excludes").set_value([gone]).run()
+    at.button(key="nba_rebuild").click().run()
+    assert not at.exception
+    rb = at.session_state["nba_rebuilt"]
+    assert gone not in rb["ids"]
+    for k, d in enumerate(rec):                                   # the rebuild is a re-pick of the shown lineup
+        if d in started:
+            assert rb["ids"][k] == d
+
+
+def test_labels_mark_in_progress(nba_pub):
+    from nbadfs_app import data, views
+    pub, _ = nba_pub
+    sd = data.load_slate(pub / "nba", 901)
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    started = _started(sd.pool, now)
+    by = sd.pool.set_index("dk_id")
+    s = next(iter(started))
+    o = int(sd.pool[~sd.pool.dk_id.isin(started)].dk_id.iloc[0])
+    assert views.player_label(by.loc[s], s, started).startswith("⏱ ")
+    assert not views.player_label(by.loc[o], o, started).startswith("⏱")
+    assert views.player_label(by.loc[s], s) == views.player_label(by.loc[s], s, started).removeprefix("⏱ ")
+    recs = {r["dk_id"]: r for r in views.builder_records(sd.pool, {"median": 1.0}, started=started)}
+    assert all(r["name"].startswith("⏱ ") == (d in started) for d, r in recs.items())
+    plain = {r["dk_id"]: r for r in views.builder_records(sd.pool, {"median": 1.0})}
+    assert not any(r["name"].startswith("⏱") for r in plain.values())
+
+
+def test_backups_after_tip_skip_started_players(monkeypatch, nba_injured):
+    """After a tip, the 🩹 backups never bring in a started-game player and never swap out a started one."""
+    from nbadfs import lineups as L
+    from nbadfs_app import data, views
+    pub, ids = nba_injured
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    calls = []
+    real = L.injury_backups
+
+    def spy(*a, **k):
+        out = real(*a, **k)
+        calls.append((k, out))
+        return out
+    monkeypatch.setattr(views.nba_lineups, "injury_backups", spy)
+    at = _at(monkeypatch, pub, now)
+    assert not at.exception
+    dg = at.session_state["nba_dg"]
+    sd = data.load_slate(pub / "nba", dg)
+    started = _started(sd.pool, now)
+    q = ids[dg]["q"]
+    assert q in started                                           # the Q player's game has tipped
+    assert not any(b.key == f"nba_rec_single_entry_backup_{q}" for b in at.button)   # no Apply for him
+    assert any("game has started" in c.value for c in at.caption)
+    assert calls
+    for k, out in calls:
+        assert k.get("fixed") is not None and k.get("exclude") is not None
+        for _, b in out.iterrows():
+            assert not {int(i) for i in b["in_dk_ids"]} & started
+            assert not {int(i) for i in b["out_dk_ids"]} & started
+    # a tagged player in the open game gets a backup from the open game only
+    rec = sd.lineups[(sd.lineups.contest_key == "single_entry") & (sd.lineups["rank"] == 0)].dk_id.astype(int).tolist()
+    open_ids = [d for d in rec if d not in started]
+    assert open_ids
+    fixed, excl = views.late_constraints(sd, rec, now)
+    assert set(fixed.values()) == set(rec) - set(open_ids) and excl == started - set(rec)
+    assert views.late_constraints(sd, rec, dt.datetime(2026, 10, 23, 18, 0)) == (None, None)
+
+
+# ── fix round 1 ─────────────────────────────────────────────────────────────────────────────────────────
+
+def _rank0(sd, key):
+    return sd.lineups[(sd.lineups.contest_key == key) & (sd.lineups["rank"] == 0)].dk_id.astype(int).tolist()
+
+
+def test_on_screen_lineup_needs_explicit_send(nba_late):
+    from nbadfs_app import data, views
+    sd = data.load_slate(nba_late / "nba", 901)
+    se, lt = _rank0(sd, "single_entry"), _rank0(sd, "large_tournament")
+    assert views.on_screen_lineup(sd, "large_tournament", se) == lt               # not sent: the shown recommendation
+    assert views.on_screen_lineup(sd, "large_tournament", se, sent=True) == se    # sent: his lineup
+
+
+def test_contest_switch_rebuild_uses_shown_recommendation(monkeypatch, nba_late):
+    """My Lineup still holds the single-entry lineup (never sent); after switching to Large tournament the
+    late-swap rebuild must keep the large-tournament lineup's started players, not the single-entry one's."""
+    from nbadfs.config import NBA_CONTEST_TYPES
+    from nbadfs_app import data, views
+    monkeypatch.setattr(views, "REBUILD_CANDIDATES", 3)
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    at = _at(monkeypatch, nba_late, now)
+    assert not at.session_state["nba_my_sent"]
+    at.selectbox(key="nba_contest_label").set_value(NBA_CONTEST_TYPES["large_tournament"]["label"]).run()
+    sd = data.load_slate(nba_late / "nba", at.session_state["nba_dg"])
+    started = _started(sd.pool, now)
+    lt = _rank0(sd, "large_tournament")
+    assert at.session_state["nba_my_ids"] != lt
+    gone = next(d for d in lt if d not in started)
+    at.multiselect(key="nba_excludes").set_value([gone]).run()
+    at.button(key="nba_rebuild").click().run()
+    assert not at.exception
+    rb = at.session_state["nba_rebuilt"]
+    assert any(d in started for d in lt)
+    for k, d in enumerate(lt):
+        if d in started:
+            assert rb["ids"][k] == d
+
+
+def test_my_sent_marker_set_and_reset(monkeypatch, nba_late):
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    assert at.session_state["nba_my_sent"] is False
+    at.button(key="nba_builder_load").click().run()
+    assert at.session_state["nba_my_sent"] is True
+    at.radio(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
+    assert at.session_state["nba_my_sent"] is False                       # a new slate starts My Lineup over
+
+
+def _swap_lines(at):
+    return [m.value for m in at.markdown if m.value.startswith("Swap **")]
+
+
+def test_swaps_skip_started_games(monkeypatch, nba_late):
+    from nbadfs_app import data
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    before = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 18, 0))
+    sd = data.load_slate(nba_late / "nba", before.session_state["nba_dg"])
+    started = _started(sd.pool, now)
+    by = sd.pool.set_index("dk_id")
+    sw = sd.swaps[sd.swaps.contest_key == "single_entry"]
+    touching = sw[sw.out_id.astype(int).isin(started) | sw.in_id.astype(int).isin(started)]
+    assert len(touching)                                                  # the fixture has swaps to hide
+    names = {by.at[int(d), "name"] for d in [*touching.out_id, *touching.in_id] if int(d) in started}
+    after = _at(monkeypatch, nba_late, now)
+    lines = _swap_lines(after)
+    assert len(lines) == len(sw) - len(touching)
+    assert not any(f"**{n}**" in line for line in lines for n in names)
+
+
+def test_swaps_hidden_while_repick_active(monkeypatch, nba_late):
+    from nbadfs_app import views
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    assert _swap_lines(at) == []
+    assert any(views.SWAPS_HIDDEN in c.value for c in at.caption)
+
+
+def test_repeated_repick_in_out_vs_original(monkeypatch, nba_late):
+    from nbadfs_app import data
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    dg = at.session_state["nba_dg"]
+    sd = data.load_slate(nba_late / "nba", dg)
+    rec = _rank0(sd, "single_entry")
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    assert at.session_state[f"nba_repick_{dg}_single_entry"]["before"] == rec      # still the original
+    md = "\n".join(m.value for m in at.markdown)
+    assert "Compared with the original" in md
+    assert any(b.label == "↩ Back to the original" for b in at.button)
+
+
+def test_lock_survives_tip(monkeypatch, nba_late):
+    from nbadfs_app import data
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 18, 0))
+    sd = data.load_slate(nba_late / "nba", at.session_state["nba_dg"])
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    who = int(next(iter(_started(sd.pool, now))))
+    at.multiselect(key="nba_locks").set_value([who]).run()
+    assert at.multiselect(key="nba_locks").value == [who]
+    monkeypatch.setattr(data, "now_et", lambda: now)
+    at.run()
+    assert not at.exception
+    assert at.multiselect(key="nba_locks").value == [who]                 # the label gained ⏱, the lock stayed
+    assert any(o.startswith("⏱ ") for o in at.multiselect(key="nba_locks").options)
+
+
+def test_exclude_of_player_who_tips_drops_quietly(monkeypatch, nba_late):
+    from nbadfs_app import data
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 18, 0))
+    sd = data.load_slate(nba_late / "nba", at.session_state["nba_dg"])
+    now = dt.datetime(2026, 10, 23, 19, 30)
+    who = next(d for d in _started(sd.pool, now) if bool(sd.pool.set_index("dk_id").at[d, "playable"]))
+    at.multiselect(key="nba_excludes").set_value([who]).run()
+    monkeypatch.setattr(data, "now_et", lambda: now)
+    at.run()
+    assert not at.exception
+    assert who not in at.multiselect(key="nba_excludes").value         # started players can't be excluded
+
+
+# ── final-review fixes ──────────────────────────────────────────────────────────────────────────────────
+
+REBUILT = "This slate was rebuilt after"
+
+
+def test_rebuilt_after_tip_helper():
+    from nbadfs_app import data
+    games = _games(("ORL", "MIA", "19:00", 224.5, -1.5), ("DEN", "LAL", "21:30", None, None))
+    after = {"built_at_utc": "2026-10-25T23:30:00+00:00", "games": games}       # 7:30 PM ET
+    assert data.rebuilt_after_tip(after, _n(20)) == "ORL @ MIA"
+    assert data.rebuilt_after_tip(after, _n(22)) == "ORL @ MIA"                   # the first started game
+    before = {**after, "built_at_utc": "2026-10-25T22:30:00+00:00"}              # 6:30 PM ET
+    assert data.rebuilt_after_tip(before, _n(20)) is None
+    assert data.rebuilt_after_tip(after, _n(18)) is None                          # nothing started yet
+    assert data.rebuilt_after_tip({"games": games}, _n(20)) is None               # no build time
+    assert data.rebuilt_after_tip({"built_at_utc": "2026-10-25T23:30:00+00:00", "games": 3}, _n(20)) is None
+
+
+def _rebuilt_pub(src, tmp_path, built_utc):
+    import shutil
+    pub = tmp_path / "rebuilt"
+    shutil.copytree(src, pub)
+    for s in SLATES[:2]:
+        p = pub / "nba" / str(s["draft_group_id"]) / "build_meta.json"
+        meta = json.loads(p.read_text())
+        meta["built_at_utc"] = built_utc
+        p.write_text(json.dumps(meta))
+    return pub
+
+
+def _rebuilt_warnings(at):
+    return [w.value for w in at.warning if REBUILT in w.value]
+
+
+def test_rebuilt_after_tip_warning_shown(monkeypatch, nba_late, tmp_path):
+    pub = _rebuilt_pub(nba_late, tmp_path, "2026-10-23T23:15:00+00:00")       # 7:15 PM ET, after the 7:00 tips
+    at = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 19, 30))
+    assert not at.exception
+    warns = _rebuilt_warnings(at)
+    assert len(warns) == 2                                                  # ⭐ Recommended and 🔁 Tweak & Rebuild
+    assert "ATL @ CHA tipped" in warns[0] and "🛠 My Lineup" in warns[0]
+    at.button(key="nba_builder_load").click().run()                         # he sent his lineup: Tweak uses it
+    assert len(_rebuilt_warnings(at)) == 1
+
+
+def test_rebuilt_before_tip_no_warning(monkeypatch, nba_late, tmp_path):
+    pub = _rebuilt_pub(nba_late, tmp_path, "2026-10-23T22:30:00+00:00")       # 6:30 PM ET
+    at = _at(monkeypatch, pub, dt.datetime(2026, 10, 23, 19, 30))
+    assert not at.exception and _rebuilt_warnings(at) == []
+
+
+def test_infeasible_error_dollars_escaped(monkeypatch, nba_late):
+    from nbadfs import late_swap
+    from nbadfs.optimizer import InfeasibleError
+    from nbadfs_app import views
+    monkeypatch.setattr(views, "REBUILD_CANDIDATES", 3)
+
+    def boom(*a, **k):
+        raise InfeasibleError("Can't re-pick: they use $38,000 of the cap, leaving $12,000 for 3 open spot(s).")
+    monkeypatch.setattr(late_swap, "repick", boom)
+    at = _at(monkeypatch, nba_late, dt.datetime(2026, 10, 23, 19, 30))
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    errs = [e.value for e in at.error if "Can't re-pick" in e.value]
+    assert errs and all("\\$38,000" in e and "\\$12,000" in e for e in errs)
+    at.multiselect(key="nba_excludes").set_value([_first_exclude(at)]).run()    # 🔁 Rebuild hits it too
+    at.button(key="nba_rebuild").click().run()
+    errs = [e.value for e in at.error if "Can't re-pick" in e.value]
+    assert errs and all("\\$38,000" in e for e in errs)
+
+
+def _first_exclude(at):
+    from nbadfs_app import data
+    sd = data.load_slate(data.published_dir(), at.session_state["nba_dg"])
+    started = _started(sd.pool, dt.datetime(2026, 10, 23, 19, 30))
+    return int(sd.pool[sd.pool.playable.astype(bool) & ~sd.pool.dk_id.isin(started)].dk_id.iloc[0])

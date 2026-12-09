@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from nbadfs import build as B
+from nbadfs import dk as nba_dk
 from nbadfs import vegas
 from nbadfs.config import NBA_CONTEST_TYPES
 from nbadfs.simulate import simulate
@@ -119,3 +120,24 @@ def test_build_slate_survives_backup_failure(monkeypatch, caplog):
     bk = res["injury_backups"]
     assert len(bk) == 0 and list(bk.columns) == ["contest_key", *BACKUP_COLUMNS]
     assert len(res["lineups"]) and "injury backups failed" in caplog.text
+
+
+def test_build_meta_games():
+    text, lines, ra, rb = _inputs()
+    pool = nba_dk.parse_salaries(text)
+    # Drop ORL's odds row: a game has a line only through its home team's row, so the game ORL hosts loses
+    # its total/spread while the other games keep theirs (the fixture therefore has lined and unlined games).
+    lines = lines[lines.team != "ORL"].copy()
+    res = B.build_slate(text, lines, ra, rb, n_sims=200, seed=7, field_size=50, n_candidates=2)
+    games = res["meta"]["games"]
+    expect = sorted({(g, t) for g, t in zip(pool.game, pool.tip)}, key=lambda x: (x[1], x[0]))
+    assert [(g["game"], g["tip"]) for g in games] == [(g, t) for g, t in expect]
+    assert all(g["game"] == f"{g['away']}@{g['home']}" for g in games)
+    for g in games:
+        row = lines[lines.team == g["home"]]
+        if row.empty:
+            assert g["total"] is None and g["home_spread"] is None
+        else:
+            assert g["total"] == float(row.total.iloc[0]) and g["home_spread"] == float(row.spread.iloc[0])
+    assert any(g["total"] is None for g in games) and any(g["total"] is not None for g in games)
+    json.dumps(games)
