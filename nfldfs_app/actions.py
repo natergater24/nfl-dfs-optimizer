@@ -37,16 +37,17 @@ def save_upload(uploaded, folder: Path) -> Path:
     return path
 
 
-def record_my_build(ids, slate_date, path=None) -> None:
+def record_my_build(ids, slate_date, path=None, *, draft_group_id=None, kind="my_lineup") -> None:
     """Remember a My Lineup download (Mac only) so a matching DraftKings entry is labeled 'My Lineup build'.
-    Bookkeeping only: a failure here is logged and never breaks the download."""
+    Bookkeeping only: a failure here is logged and never breaks the download.
+    NBA callers pass `draft_group_id` (and `kind` "my_lineup" or "repick"), which adds those two columns."""
     try:
-        _record_my_build(ids, slate_date, path)
+        _record_my_build(ids, slate_date, path, draft_group_id, kind)
     except Exception:
         logging.getLogger(__name__).exception("couldn't record My Lineup build")
 
 
-def _record_my_build(ids, slate_date, path) -> None:
+def _record_my_build(ids, slate_date, path, draft_group_id=None, kind="my_lineup") -> None:
     import datetime as dt
 
     import pandas as pd
@@ -54,11 +55,20 @@ def _record_my_build(ids, slate_date, path) -> None:
     from nfldfs.status import atomic_write_parquet
     path = Path(path) if path else config.PROCESSED / "my_builds.parquet"
     players = ",".join(str(i) for i in sorted(int(i) for i in ids))
-    cur = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["saved_at", "slate_date", "players"])
-    if ((cur["slate_date"] == str(slate_date)) & (cur["players"] == players)).any():
+    nba = draft_group_id is not None
+    cols = ["saved_at", "slate_date", "players"] + (["draft_group_id", "kind"] if nba else [])
+    cur = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=cols)
+    same = (cur["slate_date"] == str(slate_date)) & (cur["players"] == players)
+    if nba and {"draft_group_id", "kind"} <= set(cur.columns):
+        same &= (pd.to_numeric(cur["draft_group_id"], errors="coerce") == int(draft_group_id)) & (cur["kind"] == kind)
+    elif nba:
+        same &= False
+    if same.any():
         return
-    row = pd.DataFrame([{"saved_at": dt.datetime.now().isoformat(timespec="seconds"),
-                         "slate_date": str(slate_date), "players": players}])
+    rec = {"saved_at": dt.datetime.now().isoformat(timespec="seconds"), "slate_date": str(slate_date), "players": players}
+    if nba:
+        rec.update({"draft_group_id": int(draft_group_id), "kind": kind})
+    row = pd.DataFrame([rec])
     atomic_write_parquet(pd.concat([cur, row], ignore_index=True), path)
 
 

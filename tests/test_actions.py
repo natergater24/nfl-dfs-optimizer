@@ -71,3 +71,25 @@ def test_record_my_build_never_raises(tmp_path):
     path.write_bytes(b"not a parquet file")
     actions.record_my_build([1, 2, 3], "2026-10-18", path=path)       # bookkeeping failure must not break download
     assert path.read_bytes() == b"not a parquet file"
+
+
+def test_record_my_build_nba_fields(tmp_path):
+    import pandas as pd
+    path = tmp_path / "my_builds.parquet"
+    actions.record_my_build([3, 1, 2], "2026-10-23", path, draft_group_id=901, kind="my_lineup")
+    actions.record_my_build([1, 2, 3], "2026-10-23", path, draft_group_id=901, kind="my_lineup")      # duplicate
+    actions.record_my_build([1, 2, 3], "2026-10-23", path, draft_group_id=901, kind="repick")         # other kind
+    actions.record_my_build([1, 2, 3], "2026-10-23", path, draft_group_id=902, kind="my_lineup")      # other slate
+    b = pd.read_parquet(path)
+    assert len(b) == 3
+    assert {"saved_at", "slate_date", "players", "draft_group_id", "kind"} <= set(b.columns)
+    assert set(zip(b["draft_group_id"], b["kind"])) == {(901, "my_lineup"), (901, "repick"), (902, "my_lineup")}
+    assert set(b["players"]) == {"1,2,3"}
+
+
+def test_record_my_build_nfl_unchanged(tmp_path):
+    import pandas as pd
+    path = tmp_path / "my_builds.parquet"
+    actions.record_my_build([2, 1], "2026-10-18", path)
+    b = pd.read_parquet(path)
+    assert list(b.columns) == ["saved_at", "slate_date", "players"] and b["players"].tolist() == ["1,2"]

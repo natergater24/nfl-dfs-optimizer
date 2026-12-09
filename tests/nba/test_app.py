@@ -1186,3 +1186,56 @@ def test_render_frames_default_profile_is_fresh(monkeypatch):
         view_results.NFL_PROFILE, current_season="1999"))
     view_results.render_frames(pd.DataFrame(), pd.DataFrame(), True)
     assert seen[0].current_season != "1999" and seen[0].key_prefix == ""
+
+
+def test_slate_picker_shown_with_one_slate(monkeypatch, nba_pub, tmp_path):
+    pub, _ = nba_pub
+    one = tmp_path / "one"
+    import shutil
+    shutil.copytree(pub, one)
+    (one / "nba" / "slates.json").write_text(json.dumps(SLATES[:1]))
+    at = _app(monkeypatch, one, "0")
+    assert not at.exception
+    assert list(at.radio(key="nba_slate").options) == ["Main · 7:00 PM ET · 4 games"]
+
+
+def test_unbuilt_slates_caption(monkeypatch, nba_pub):
+    pub, _ = nba_pub
+    at = _app(monkeypatch, pub, "1")
+    assert any(c.value == "Not built yet: Late Night · 10:00 PM ET · 2 games" for c in at.caption)
+
+
+def test_nba_download_records_my_lineup_and_repick(monkeypatch, nba_late, tmp_path):
+    from nbadfs import config as nba_config
+    from nbadfs_app import data, views
+    from nfldfs_app import actions
+    out = tmp_path / "nba_proc"
+    monkeypatch.setattr(nba_config, "PROCESSED_NBA", out)
+    monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 19, 30))
+    seen = []
+    real = views._record_args
+
+    def spy(sd, ids, kind):
+        a = real(sd, ids, kind)
+        seen.append((kind, list(ids), a))
+        return a
+    monkeypatch.setattr(views, "_record_args", spy)
+    at = _app(monkeypatch, nba_late, "0")
+    assert not at.exception
+    assert [k for k, _, _ in seen] == ["my_lineup"]               # plain Recommended isn't recorded
+    at.button(key="nba_repick_btn_single_entry").click().run()
+    assert not at.exception
+    dg = at.session_state["nba_dg"]
+    rp = at.session_state[f"nba_repick_{dg}_single_entry"]
+    by_kind = {k: (ids, a) for k, ids, a in seen}
+    assert set(by_kind) == {"my_lineup", "repick"} and by_kind["repick"][0] == rp["ids"]
+    for kind, (ids, a) in by_kind.items():                        # what a click runs, with the real writer
+        assert a["on_click"] is actions.record_my_build
+        assert a["args"][1] == "2026-10-23" and a["args"][2] == out / "my_builds.parquet"
+        assert a["kwargs"] == {"draft_group_id": dg, "kind": kind}
+        a["on_click"](ids, *a["args"][1:], **a["kwargs"])
+    b = pd.read_parquet(out / "my_builds.parquet")
+    assert sorted(b["kind"]) == ["my_lineup", "repick"] and set(b["draft_group_id"]) == {dg}
+    seen.clear()
+    hosted = _app(monkeypatch, nba_late, "1")
+    assert not hosted.exception and all(a == {} for _, _, a in seen)      # hosted: nothing to record
