@@ -1342,3 +1342,223 @@ def test_nba_salaries_saves_contest_slate_map(nba_env, monkeypatch):
     assert sorted(df.contest_id) == ["9001", "9002"]
     row = df[df.contest_id == "9002"].iloc[0]
     assert row.slate_name == "Night" and row.slate_date == NBA_DAY and row.entry_fee == 20 and row.draft_group_id == 155553
+
+
+# ── NBA results routing (standings + entry history) ────────────────────────────────────────────────────────
+NBA_RES_DAY, NBA_RES_DG = "2026-12-08", 200001
+from nbadfs.rules import ROSTER_SLOTS  # noqa: E402
+
+MY_NBA_IDS = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1009]       # PG SG SF PF C G F UTIL (team A0)
+
+
+def _nba_results_paths(tmp_path, monkeypatch):
+    _paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(nba_config, "ARCHIVE_NBA", tmp_path / "processed" / "nba" / "archive")
+    monkeypatch.setattr(nba_config, "PROCESSED_NBA", tmp_path / "processed" / "nba")
+    monkeypatch.setattr(nba_config, "HISTORY_NBA", tmp_path / "history" / "nba")
+
+
+def _nba_archived_slate(tmp_path, day=NBA_RES_DAY, dg=NBA_RES_DG, name="Main"):
+    from tests.nba.slate_fixture import slate_pool
+    pool = slate_pool(n_games=2)
+    pool["own_pct"] = 4.0
+    arch = nba_config.ARCHIVE_NBA
+    arch.mkdir(parents=True, exist_ok=True)
+    pool.to_parquet(arch / f"{day}_{dg}_pool.parquet", index=False)
+    pd.DataFrame({"contest_key": "single_entry", "rank": 0, "slot": list(ROSTER_SLOTS),
+                  "dk_id": MY_NBA_IDS, "built_at": "2026-12-08T22:00:00+00:00"}).to_parquet(
+        arch / f"{day}_{dg}_lineups.parquet", index=False)
+    (arch / f"{day}_{dg}_meta.json").write_text(json.dumps(
+        {"slate_date": day, "draft_group_id": dg, "name": name, "start": f"{day}T19:00:00"}))
+    return pool
+
+
+def _nba_standings_zip(path, pool, extra_names=(), keep=None, me=True):
+    by = pool.set_index("dk_id")["name"]
+    lineup = " ".join(f"{s} {by[i]}" for s, i in zip(ROSTER_SLOTS, MY_NBA_IDS)) if me else "x"
+    names = list(pool["name"])[:keep] + list(extra_names)
+    head = "Rank,EntryId,EntryName,TimeRemaining,Points,Lineup,,Player,Roster Position,%Drafted,FPTS\n"
+    first = [f"1,1,someoneelse,0,300,{lineup}", f"2,77,natergater24 (2/3),0,280.5,{lineup}" if me else ",,,,,"]
+    rows = [(first[i] if i < len(first) else ",,,,,") + f",,{n},UTIL,{10 + i % 5}.00%,{20.0 + i}\n"
+            for i, n in enumerate(names)]
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr(path.stem + ".csv", head + "".join(rows))
+    ts = dt.datetime(2026, 12, 9, 9, 0).timestamp()
+    os.utime(path, (ts, ts))
+    return path
+
+
+def _nba_contest_map(tmp_path, cid="9001"):
+    p = nba_config.HISTORY_NBA / "contests.parquet"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([{"contest_id": cid, "draft_group_id": NBA_RES_DG, "slate_date": NBA_RES_DAY,
+                   "slate_name": "Main", "contest_name": "NBA $5 Splash [Single Entry]", "entry_fee": 5.0}]
+                 ).to_parquet(p, index=False)
+
+
+def _nfl_untouched(tmp_path):
+    for p in ("history/results.parquet", "history/entries.parquet", "history/player_weeks.parquet",
+              "published/report_card.json", "processed/ownership_model.json"):
+        assert not (tmp_path / p).exists(), p
+
+
+def test_nba_standings_imported_with_entries(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: "natergater24")
+    pool = _nba_archived_slate(tmp_path)
+    _nba_contest_map(tmp_path)
+    z = _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9001.zip", pool)
+    msg = run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert msg == "imported 1 file(s): NBA 2026-12-08 Main (100% matched); 1 of your entries"
+    e = pd.read_parquet(tmp_path / "history" / "nba" / "entries.parquet")
+    assert len(e) == 1
+    r = e.iloc[0]
+    assert r.entry_id == "77" and r.players == ",".join(map(str, MY_NBA_IDS)) and r.entry_fee == 5.0
+    assert r.projected == pytest.approx(pool.set_index("dk_id").loc[MY_NBA_IDS, "median"].sum())
+    assert r.lineup_source.startswith("Recommended") and r.contest_type == "single_entry"
+    pw = pd.read_parquet(tmp_path / "history" / "nba" / "player_days.parquet")
+    assert len(pw) == len(pool) and pw["actual_pts"].notna().all() and (pw["slate_date"] == NBA_RES_DAY).all()
+    assert pw.set_index("dk_id").loc[1000, "actual_own"] == 10.0
+    c = pd.read_parquet(tmp_path / "history" / "nba" / "contests.parquet").set_index("contest_id")
+    assert c.loc["9001", "draft_group_id"] == NBA_RES_DG and c.loc["9001", "contest_name"].startswith("NBA $5")
+    _nfl_untouched(tmp_path)
+    assert not z.exists() and (tmp_path / "raw" / "standings" / z.name).exists()
+    for f in (tmp_path / "history").rglob("*"):
+        if f.is_file():
+            assert b"natergater24" not in f.read_bytes().lower() and b"someoneelse" not in f.read_bytes().lower()
+
+
+def test_nba_standings_contest_map_added_when_lobby_missed_it(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: None)
+    pool = _nba_archived_slate(tmp_path)
+    _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-4242.zip", pool)
+    msg = run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert "NBA 2026-12-08 Main" in msg and "DK_USERNAME" in msg
+    c = pd.read_parquet(tmp_path / "history" / "nba" / "contests.parquet").set_index("contest_id")
+    assert c.loc["4242", "draft_group_id"] == NBA_RES_DG and c.loc["4242", "slate_name"] == "Main"
+    assert c.loc["4242", "slate_date"] == NBA_RES_DAY
+
+
+def test_nba_standings_routed_even_when_nfl_snapshot_exists(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: "natergater24")
+    _snapshot_file(tmp_path, "2026-12-07")                         # Sunday NFL slate, built by the app
+    _snapshot_file(tmp_path, NBA_RES_DAY)
+    pool = _nba_archived_slate(tmp_path)
+    z = _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9001.zip", pool)
+    msg = run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert "NBA 2026-12-08 Main" in msg
+    assert len(pd.read_parquet(tmp_path / "history" / "nba" / "entries.parquet")) == 1
+    _nfl_untouched(tmp_path)
+    assert (tmp_path / "raw" / "standings" / z.name).exists()
+
+
+def test_nfl_standings_still_win_with_nba_archive(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: None)
+    _snapshot_file(tmp_path)
+    _nba_archived_slate(tmp_path, day="2026-10-18")
+    z = _standings_zip(tmp_path / "Downloads" / "contest-standings-1.zip")
+    _monday(z)
+    msg = run_pipeline.step_results(dt.date(2026, 10, 19), SimpleNamespace(results_file=None))
+    assert "for the 2026-10-18 slate" in msg and "NBA" not in msg
+    assert (tmp_path / "history" / "results.parquet").exists()
+    assert not (tmp_path / "history" / "nba").exists()
+
+
+def test_standings_matching_neither_set_aside(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: "natergater24")
+    _snapshot_file(tmp_path, NBA_RES_DAY)
+    pool = _nba_archived_slate(tmp_path)
+    z = _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9001.zip", pool, keep=4,
+                           extra_names=[f"Somebody Else{i}" for i in range(6)])
+    with pytest.raises(RuntimeError, match="best match: NBA 2026-12-08 Main 40%"):
+        run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert (tmp_path / "raw" / "standings" / "skipped" / z.name).exists()
+    _nfl_untouched(tmp_path)
+    assert not (tmp_path / "history" / "nba" / "entries.parquet").exists()
+
+
+EH_NBA_ROW = ('"NBA","Classic",{eid},"NBA $5 Splash [Single Entry]",9001,"2026-12-08 19:00:00",'
+              '12,280.5,"$20.00","$0.00",100,"$5.00","$450.00",20\n')
+
+
+def test_entry_history_nfl_only_unchanged(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    rows = (EH_ROW, EH_ROW.replace("5295086450", "5295086451"), EH_NBA)    # EH_NBA is an NHL row
+    expected_path = tmp_path / "expected.parquet"
+    exp_rows, _ = run_pipeline.entries.read_entry_history(_eh(tmp_path / "copy.csv", *rows))
+    run_pipeline.entries.merge_entry_history(expected_path, exp_rows)
+    _eh(tmp_path / "Downloads" / EH_NAME, *rows)
+    msg = run_pipeline.step_results(dt.date(2026, 10, 19), SimpleNamespace(results_file=None))
+    assert msg == "entry history: 0 entries updated, 2 new (1 non-Classic rows skipped)"
+    pd.testing.assert_frame_equal(pd.read_parquet(tmp_path / "history" / "entries.parquet"),
+                                  pd.read_parquet(expected_path))
+    assert not (tmp_path / "history" / "nba").exists()
+
+
+def test_entry_history_splits_sports(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    _eh(tmp_path / "Downloads" / EH_NAME, EH_ROW, EH_NBA_ROW.format(eid=77), EH_NBA_ROW.format(eid=78), EH_NBA)
+    msg = run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert msg == "entry history: NFL 0 updated, 1 new; NBA 0 updated, 2 new (1 other row skipped)"
+    nfl = pd.read_parquet(tmp_path / "history" / "entries.parquet")
+    nba = pd.read_parquet(tmp_path / "history" / "nba" / "entries.parquet")
+    assert list(nfl.entry_id) == ["5295086450"] and sorted(nba.entry_id) == ["77", "78"]
+    assert nba.iloc[0].winnings == 20.0 and nba.iloc[0].entry_fee == 5.0
+    _eh(tmp_path / "Downloads" / EH_NAME, EH_NBA_ROW.format(eid=77))
+    msg = run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert msg == "entry history: NFL 0 updated, 0 new; NBA 1 updated, 0 new"
+
+
+def test_nba_standings_then_entry_history_merge_one_row(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: "natergater24")
+    pool = _nba_archived_slate(tmp_path)
+    _nba_contest_map(tmp_path)
+    _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9001.zip", pool)
+    _eh(tmp_path / "Downloads" / EH_NAME, EH_NBA_ROW.format(eid=77))
+    msg = run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert "NBA 2026-12-08 Main" in msg and "NBA 1 updated, 0 new" in msg
+    e = pd.read_parquet(tmp_path / "history" / "nba" / "entries.parquet")
+    assert len(e) == 1
+    r = e.iloc[0]
+    assert r.players == ",".join(map(str, MY_NBA_IDS)) and r.lineup_source.startswith("Recommended")
+    assert r.winnings == 20.0 and r.entry_fee == 5.0
+
+
+def test_nba_entries_use_matching_my_builds_only(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: "natergater24")
+    pool = _nba_archived_slate(tmp_path)
+    (nba_config.ARCHIVE_NBA / f"{NBA_RES_DAY}_{NBA_RES_DG}_lineups.parquet").unlink()
+    players = ",".join(map(str, MY_NBA_IDS))
+    mb = pd.DataFrame({"slate_date": [NBA_RES_DAY, NBA_RES_DAY], "draft_group_id": [999, NBA_RES_DG],
+                       "players": [players, players], "kind": ["my_lineup", "repick"]})
+    mb.to_parquet(nba_config.PROCESSED_NBA / "my_builds.parquet", index=False)
+    _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9001.zip", pool)
+    run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    e = pd.read_parquet(tmp_path / "history" / "nba" / "entries.parquet")
+    assert e.iloc[0].lineup_source == "Late-swap re-pick"
+    mb[["players"]].to_parquet(nba_config.PROCESSED_NBA / "my_builds.parquet", index=False)   # no slate columns
+    _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9002.zip", pool)
+    run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    e = pd.read_parquet(tmp_path / "history" / "nba" / "entries.parquet")
+    assert len(e) == 1 and e.iloc[0].lineup_source == "Not from the app"
+
+
+def test_second_nba_slate_same_day_keeps_first_slates_player_days(tmp_path, monkeypatch):
+    _nba_results_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(config, "dk_username", lambda: None)
+    main = _nba_archived_slate(tmp_path)
+    night = main.assign(dk_id=main["dk_id"] + 5000, name="N" + main["name"])
+    night.to_parquet(nba_config.ARCHIVE_NBA / f"{NBA_RES_DAY}_300001_pool.parquet", index=False)
+    _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9001.zip", main, me=False)
+    run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    _nba_standings_zip(tmp_path / "Downloads" / "contest-standings-9002.zip", night, me=False)
+    msg = run_pipeline.step_results(dt.date(2026, 12, 9), SimpleNamespace(results_file=None))
+    assert msg.startswith("imported 1 file(s): NBA 2026-12-08 (100% matched)")
+    pw = pd.read_parquet(tmp_path / "history" / "nba" / "player_days.parquet")
+    assert len(pw) == 2 * len(main) and pw["actual_pts"].notna().all()
