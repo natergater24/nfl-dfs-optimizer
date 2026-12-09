@@ -66,17 +66,19 @@ def _publish(message: str) -> str:
     return publish.publish(config.ROOT, ["data/history"], message)
 
 
-def save_entry_edit(entry_id: str, **fields) -> tuple[bool, str]:
+def save_entry_edit(entry_id: str, path=None, **fields) -> tuple[bool, str]:
+    """`path` None = the NFL entries file."""
     try:
-        entries.update_entry(config.HISTORY / "entries.parquet", entry_id, **fields)
+        entries.update_entry(Path(path) if path else config.HISTORY / "entries.parquet", entry_id, **fields)
     except Exception as e:
         return False, f"Couldn't save ({type(e).__name__}: {e})"
     return True, f"Saved. {_publish(f'Edit entry {entry_id}')}"
 
 
-def add_entry(**fields) -> tuple[bool, str]:
+def add_entry(path=None, **fields) -> tuple[bool, str]:
+    """`path` None = the NFL entries file."""
     try:
-        entries.add_manual_entry(config.HISTORY / "entries.parquet", **fields)
+        entries.add_manual_entry(Path(path) if path else config.HISTORY / "entries.parquet", **fields)
     except Exception as e:
         return False, f"Couldn't save ({type(e).__name__}: {e})"
     return True, f"Saved. {_publish('Add entry by hand')}"

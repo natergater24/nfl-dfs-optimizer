@@ -16,7 +16,7 @@ from nbadfs.optimizer import InfeasibleError
 from nbadfs.rules import ROSTER_SLOTS, SLOT_POSITIONS, upload_csv_text, validate_lineup
 from nbadfs_app import data
 from nfldfs.sim_eval import contest_metric, lineup_scores
-from nfldfs_app import actions, ui
+from nfldfs_app import actions, ui, view_results
 from nfldfs_app import data as app_data
 from nfldfs_app.view_builder import add_injury_fields, apply_builder_value
 
@@ -478,7 +478,25 @@ def render() -> None:
     with tabs[2]:
         _tweak(sd, key, label, now)
     with tabs[3]:
-        st.caption("NBA results arrive in phase 3.")
+        _results(hosted, now)
+
+
+RESULTS_EMPTY = ("No NBA entries yet. Download your DraftKings entry history (any sport) and your NBA contests "
+                 "appear here. For lineup detail, also download a contest's standings.")
+
+
+def results_profile(contests: pd.DataFrame, entries_path: Path, now) -> view_results.ResultsProfile:
+    return view_results.ResultsProfile(
+        types=NBA_CONTEST_TYPES, season_of=data.nba_season, current_season=data.nba_season(now.date()),
+        key_prefix="nba_", empty_text=RESULTS_EMPTY, entries_path=entries_path,
+        slate_of=lambda e: data.slate_names(e, contests))
+
+
+def _results(hosted: bool, now) -> None:
+    hist = data.history_dir()
+    r = data.load_results(hist)
+    view_results.render_frames(r.entries, r.player_days, hosted,
+                               results_profile(r.contests, hist / "entries.parquet", now))
 
 
 STALE_HINT_LOCAL = "Click ⟳ Refresh NBA now in the sidebar."
