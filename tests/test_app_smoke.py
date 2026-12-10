@@ -7,7 +7,7 @@ from nfldfs.config import CONTEST_TYPES
 def test_app_renders_header(make_app, published_dir):
     at = make_app(published_dir)
     assert not at.exception
-    assert at.title[0].value == "NFL DFS Lineups"
+    assert "NFL DFS Lineups" in at.main.markdown[0].value
     assert at.selectbox(key="contest_label").options == [c["label"] for c in CONTEST_TYPES.values()]
     assert any("hosted copy" in i.value for i in at.info)            # hosted banner
 
@@ -133,7 +133,7 @@ def test_other_nfl_slates_picker(make_app, published_dir, tmp_path):
          "published": False}]))
     at = make_app(pub, hosted="1")
     assert not at.exception
-    radio = at.radio(key="nfl_slate")
+    radio = at.selectbox(key="nfl_slate")
     assert radio.value == "main" and len(radio.options) == 2                 # unpublished slate not offered
     assert "Thu slate" not in " ".join(m.value for m in at.markdown)
     radio.set_value("156932").run()
@@ -143,4 +143,4 @@ def test_other_nfl_slates_picker(make_app, published_dir, tmp_path):
 
 def test_no_picker_without_other_slates(make_app, published_dir):
     at = make_app(published_dir, hosted="1")
-    assert not at.exception and not [r for r in at.radio if r.key == "nfl_slate"]
+    assert not at.exception and not [r for r in at.selectbox if r.key == "nfl_slate"]

@@ -369,30 +369,37 @@ def _load(nba_dir: str, dg: int, stamp: tuple) -> data.SlateData:
     return data.load_slate(Path(nba_dir), dg)
 
 
+TITLE = "<h1 style='text-align:center'>NBA DFS Lineups</h1>"
+
+
 def _sidebar(hosted: bool) -> None:
     with st.sidebar:
         st.markdown("### 🏀 NBA DFS")
         if hosted:
-            if st.button("🔄 Get latest", width="stretch", key="nba_get_latest",
-                         help="Loads the newest NBA lineups your Mac has published."):
-                st.session_state.nba_get_latest_pending = True
-                st.cache_resource.clear()
-                st.rerun()
             st.caption("Hosted copy — the Mac builds NBA lineups at 2:00 PM and 6:30 PM ET and publishes them here.")
-        elif st.button("⟳ Refresh NBA now", width="stretch", key="nba_refresh",
-                       help="Re-fetch today's DraftKings slates, injuries and lines, then rebuild (about a minute)"):
-            with st.spinner("Refreshing NBA — about a minute…"):
-                st.session_state.nba_flash = actions.stage_flash("nba", actions.run_stage("nba"))
+
+
+def _refresh_button(hosted: bool) -> None:
+    """Mac: ⟳ Refresh NBA now. Hosted: 🔄 Get latest (reloads what the Mac published)."""
+    if hosted:
+        if st.button("🔄 Get latest", width="stretch", key="nba_get_latest",
+                     help="Loads the newest NBA lineups your Mac has published."):
+            st.session_state.nba_get_latest_pending = True
             st.cache_resource.clear()
             st.rerun()
+    elif st.button("⟳ Refresh NBA now", width="stretch", key="nba_refresh",
+                   help="Re-fetch today's DraftKings slates, injuries and lines, then rebuild (about a minute)"):
+        with st.spinner("Refreshing NBA — about a minute…"):
+            st.session_state.nba_flash = actions.stage_flash("nba", actions.run_stage("nba"))
+        st.cache_resource.clear()
+        st.rerun()
 
 
-def _status_messages(run_status: dict, hosted: bool) -> None:
+def _failed_run(run_status: dict) -> None:
     failed = [s for s in run_status.get("steps", []) if s.get("ok") is False]
     if failed:
         st.error(f"⚠ The last NBA run failed at **{ui.step_label(failed[0].get('name', 'a step'))}**: "
                  f"{failed[0].get('message', '')}")
-    ui.refresh_status(run_status, hosted=hosted)
 
 
 def render() -> None:
@@ -402,63 +409,76 @@ def render() -> None:
     run_status = data.load_run_status(nba_dir)
     _sidebar(hosted)
 
+    # Display order: title → messages → refresh row → slate + contest type row (filled in once the slate loads).
+    st.markdown(TITLE, unsafe_allow_html=True)
+    messages = st.container()
     flash = st.session_state.pop("nba_flash", None)
     if flash:
-        (st.error if not flash[0] else st.warning if "WARNING" in flash[1] else st.success)(flash[1])
+        (messages.error if not flash[0] else messages.warning if "WARNING" in flash[1] else messages.success)(flash[1])
         if len(flash) > 2 and flash[2]:
-            st.code(flash[2])
-    st.title("NBA DFS Lineups")
+            messages.code(flash[2])
+    head = st.columns([5, 2, 4], vertical_alignment="center")
+    with head[1]:
+        _refresh_button(hosted)
+    with head[2]:
+        ui.refresh_status(run_status, hosted=hosted)
     now = data.now_et()
     published = [s for s in (slates or []) if s.get("published")]
     if not published:
+        head[0].markdown(f"Next automatic build: {ui.format_refresh(next_build(now))}")
         if slates == []:
             st.info("No NBA slate today — DraftKings has no NBA Classic contests. Check back on the next game day.")
         else:
             st.warning("No NBA lineups built yet" + (NOT_BUILT_HOSTED if hosted
-                                                     else " — click ⟳ Refresh NBA now in the sidebar."))
-        _status_messages(run_status, hosted)
-        st.caption(f"Next automatic build: {ui.format_refresh(next_build(now))}")
+                                                     else " — click ⟳ Refresh NBA now at the top."))
+        _failed_run(run_status)
         st.subheader("📒 My Results")                   # results stay viewable on off days and before a build
         _results(hosted, now)
         return
 
+    pick = st.columns([3, 3, 1])
     labels = [data.slate_label(s) for s in published]
-    choice = st.radio("Slate", labels, index=data.default_slate(published, now, data.slate_tips(nba_dir, published)),
-                      horizontal=True, key="nba_slate")
-    unbuilt = [data.slate_label(s) for s in (slates or []) if not s.get("published")]
-    if unbuilt:
-        st.caption("Not built yet: " + " · ".join(unbuilt))
+    with pick[0]:
+        choice = st.selectbox("Slate", labels,
+                              index=data.default_slate(published, now, data.slate_tips(nba_dir, published)),
+                              key="nba_slate")
+        unbuilt = [data.slate_label(s) for s in (slates or []) if not s.get("published")]
+        if unbuilt:
+            st.caption("Not built yet: " + " · ".join(unbuilt))
+    ctl = {c["label"]: k for k, c in NBA_CONTEST_TYPES.items()}
+    label = pick[1].selectbox("Classic contest type", list(ctl), index=list(ctl.values()).index("single_entry"),
+                              key="nba_contest_label")
+    key = ctl[label]
+    st.session_state.nba_contest_key = key
+    with pick[2].popover("ℹ️ Key", width="stretch"):
+        st.markdown(KEY_MARKDOWN)
+
     slate = published[labels.index(choice)]
     dg = int(slate["draft_group_id"])
     st.session_state.nba_dg = dg
     sd = _load(str(nba_dir), dg, data.slate_stamp(nba_dir, dg))
-    _games_list(sd.meta, now)
-    stale = data.stale_warning(sd.meta, now)
-    if stale:
-        st.warning(f"{stale} {STALE_HINT_HOSTED if hosted else STALE_HINT_LOCAL}")
 
     built = sd.meta.get("built_at_utc")
     refreshed = ui.to_eastern(built)
     if st.session_state.pop("nba_get_latest_pending", False):
-        st.success("Up to date — NBA lineups last refreshed "
-                   + (ui.format_refresh(refreshed) if refreshed else "(time unknown)"))
+        messages.success("Up to date — NBA lineups last refreshed "
+                         + (ui.format_refresh(refreshed) if refreshed else "(time unknown)"))
     text, color = ui.updated_text(app_data.minutes_since(built))
     when = f"**Last refreshed: {ui.format_refresh(refreshed)}**" if refreshed else "**Last refreshed: unknown**"
-    st.markdown(f"{when} · :{color}[{text.removeprefix('Updated ')}] · next automatic build: "
-                f"{ui.format_refresh(next_build(now))}")
+    head[0].markdown(f"{when} · :{color}[{text.removeprefix('Updated ')}] · next automatic build: "
+                     f"{ui.format_refresh(next_build(now))}")
+
+    _games_list(sd.meta, now)
+    stale = data.stale_warning(sd.meta, now)
+    if stale:
+        st.warning(f"{stale} {STALE_HINT_HOSTED if hosted else STALE_HINT_LOCAL}")
     start = ui.to_eastern(slate.get("start"))
     if start is not None and start.date() < now.date():
         st.warning(f"These are {start:%a %b} {start.day}'s slates — today's haven't been built yet.")
     if hosted:
         st.info("📱 This is the hosted copy — view lineups, build variations and download CSVs. Refreshing happens "
                 "on your Mac and publishes here automatically.")
-    _status_messages(run_status, hosted)
-
-    ctl = {c["label"]: k for k, c in NBA_CONTEST_TYPES.items()}
-    label = st.selectbox("Classic contest type", list(ctl), index=list(ctl.values()).index("single_entry"),
-                         key="nba_contest_label")
-    key = ctl[label]
-    st.session_state.nba_contest_key = key
+    _failed_run(run_status)
 
     if st.session_state.get("nba_my_dg") != dg:          # a new slate (or a new day): start My Lineup over
         st.session_state.nba_my_ids = _rec(sd, key).dk_id.astype(int).tolist()
@@ -473,8 +493,6 @@ def render() -> None:
         st.caption(f"{slate.get('name', '')}: {_n_games(sd.meta)} games · {sd.meta.get('n_sims', 0):,} sims · "
                    f"name match {sd.meta.get('stats_match_rate', 0):.0%} · "
                    f"Odds API left: {sd.meta.get('odds_remaining', '?')}")
-        with st.popover("ℹ️ Key", width="stretch"):
-            st.markdown(KEY_MARKDOWN)
 
     tabs = st.tabs(["⭐ Recommended", "🛠 My Lineup", "🔁 Tweak & Rebuild", "📒 My Results"])
     with tabs[0]:
@@ -505,7 +523,7 @@ def _results(hosted: bool, now) -> None:
                                results_profile(r.contests, hist / "entries.parquet", now))
 
 
-STALE_HINT_LOCAL = "Click ⟳ Refresh NBA now in the sidebar."
+STALE_HINT_LOCAL = "Click ⟳ Refresh NBA now at the top."
 STALE_HINT_HOSTED = "Tap 🔄 Get latest — the Mac rebuilds at 2:00 and 6:30 PM."
 
 

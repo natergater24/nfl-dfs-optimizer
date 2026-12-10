@@ -103,23 +103,23 @@ def test_page_renders_hosted_and_local(monkeypatch, nba_pub):
     pub, _ = nba_pub
     hosted = _app(monkeypatch, pub, "1")
     assert not hosted.exception
-    assert [t.value for t in hosted.title] == ["NBA DFS Lineups"]
+    assert "NBA DFS Lineups" in hosted.main.markdown[0].value
     assert len(hosted.dataframe) >= 1
-    labels = [b.label for b in hosted.sidebar.button]
+    labels = [b.label for b in hosted.main.button]
     assert any("Get latest" in b for b in labels) and not any("Refresh NBA now" in b for b in labels)
     assert any(RESULTS_EMPTY in i.value for i in hosted.info)
     local = _app(monkeypatch, pub, "0")
     assert not local.exception
-    labels = [b.label for b in local.sidebar.button]
+    labels = [b.label for b in local.main.button]
     assert any("Refresh NBA now" in b for b in labels) and not any("Get latest" in b for b in labels)
-    radio = local.radio(key="nba_slate")
+    radio = local.selectbox(key="nba_slate")
     assert list(radio.options) == ["Main · 7:00 PM ET · 4 games", "Night · 9:30 PM ET · 3 games"]
 
 
 def test_page_switches_slate_and_contest(monkeypatch, nba_pub):
     pub, _ = nba_pub
     at = _app(monkeypatch, pub, "1")
-    at.radio(key="nba_slate").set_value("Night · 9:30 PM ET · 3 games").run()
+    at.selectbox(key="nba_slate").set_value("Night · 9:30 PM ET · 3 games").run()
     from nbadfs.config import NBA_CONTEST_TYPES
     at.selectbox(key="nba_contest_label").set_value(NBA_CONTEST_TYPES["large_tournament"]["label"]).run()
     assert not at.exception and len(at.dataframe) >= 1
@@ -140,7 +140,7 @@ def test_page_not_built_message(monkeypatch, tmp_path):
     assert any("No NBA lineups built yet" in m and "2:00 PM and 6:30 PM ET" in m for m in msgs)
     local = _app(monkeypatch, tmp_path, "0")
     assert any("No NBA lineups built yet" in w.value for w in local.warning)
-    assert any("Refresh NBA now" in b.label for b in local.sidebar.button)
+    assert any("Refresh NBA now" in b.label for b in local.main.button)
 
 
 def test_tweak_rebuild_excludes_player(monkeypatch, nba_pub):
@@ -538,7 +538,7 @@ def test_page_shows_games_and_warning(monkeypatch, nba_pub, tmp_path):
     monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 19, 30))
     at = _app(monkeypatch, pub, "1")
     assert not at.exception
-    assert at.radio(key="nba_slate").value == "Night · 9:30 PM ET · 3 games"    # Main tipped at 7:00
+    assert at.selectbox(key="nba_slate").value == "Night · 9:30 PM ET · 3 games"    # Main tipped at 7:00
     md = " ".join(m.value for m in at.markdown)
     assert "Games" in md and "7:00 PM · ATL @ CHA" in md and "8:00 PM · DET @ MIA" in md
     assert "opacity:0.4" in md and "started" in md
@@ -548,7 +548,7 @@ def test_page_shows_games_and_warning(monkeypatch, nba_pub, tmp_path):
     assert any("Refresh NBA now" in w.value for w in local.warning if "Built before" in w.value)
     monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 18, 45))
     early = _app(monkeypatch, pub, "1")
-    assert early.radio(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
+    assert early.selectbox(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
     assert not any("Built before" in w.value for w in early.warning)
     assert "opacity:0.4" not in " ".join(m.value for m in early.markdown)
 
@@ -656,7 +656,7 @@ def test_repick_session_cleared_on_slate_change(monkeypatch, nba_late):
     dg = at.session_state["nba_dg"]
     at.button(key="nba_repick_btn_single_entry").click().run()
     assert f"nba_repick_{dg}_single_entry" in at.session_state
-    at.radio(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
+    at.selectbox(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
     assert not at.exception and at.session_state["nba_dg"] != dg
     assert f"nba_repick_{dg}_single_entry" not in at.session_state
 
@@ -839,7 +839,7 @@ def test_my_sent_marker_set_and_reset(monkeypatch, nba_late):
     assert at.session_state["nba_my_sent"] is False
     at.button(key="nba_builder_load").click().run()
     assert at.session_state["nba_my_sent"] is True
-    at.radio(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
+    at.selectbox(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
     assert at.session_state["nba_my_sent"] is False                       # a new slate starts My Lineup over
 
 
@@ -1196,7 +1196,7 @@ def test_slate_picker_shown_with_one_slate(monkeypatch, nba_pub, tmp_path):
     (one / "nba" / "slates.json").write_text(json.dumps(SLATES[:1]))
     at = _app(monkeypatch, one, "0")
     assert not at.exception
-    assert list(at.radio(key="nba_slate").options) == ["Main · 7:00 PM ET · 4 games"]
+    assert list(at.selectbox(key="nba_slate").options) == ["Main · 7:00 PM ET · 4 games"]
 
 
 def test_unbuilt_slates_caption(monkeypatch, nba_pub):
@@ -1239,3 +1239,97 @@ def test_nba_download_records_my_lineup_and_repick(monkeypatch, nba_late, tmp_pa
     seen.clear()
     hosted = _app(monkeypatch, nba_late, "1")
     assert not hosted.exception and all(a == {} for _, _, a in seen)      # hosted: nothing to record
+
+
+# ── header layout: centered title → refresh row → slate + contest type row ──────────────────────────────
+
+CENTER_NBA = "<h1 style='text-align:center'>NBA DFS Lineups</h1>"
+
+
+def _walk(node):
+    """Every element and block under `node`, in display order (depth first)."""
+    out = []
+    for child in getattr(node, "children", {}).values():
+        out.append(child)
+        out.extend(_walk(child))
+    return out
+
+
+def _find(seq, pred):
+    return next(i for i, n in enumerate(seq) if pred(n))
+
+
+def _is_key(key):
+    return lambda n: getattr(n, "key", None) == key
+
+
+def _has(text, kind=None):
+    return lambda n: (kind is None or getattr(n, "type", "") == kind) and \
+        text in str(getattr(n, "value", "") if not hasattr(n, "children") else getattr(n, "label", "") or "")
+
+
+def _with_steps(src, dst):
+    import shutil
+    shutil.copytree(src, dst)
+    (dst / "nba" / "run_status.json").write_text(json.dumps({"stage": "nba", "ok": True, "steps": [
+        {"name": "nba_build", "ok": True, "message": "built 2 slates"}]}))
+    return dst
+
+
+def test_nba_header_order(monkeypatch, nba_pub, tmp_path):
+    pub, _ = nba_pub
+    at = _app(monkeypatch, _with_steps(pub, tmp_path / "p"), "0")
+    assert not at.exception
+    assert CENTER_NBA in at.main.markdown[0].value
+    assert at.selectbox(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
+    assert at.selectbox(key="nba_contest_label")
+    assert not [r for r in at.radio if r.key == "nba_slate"]
+    assert not any(b.key == "nba_refresh" for b in at.sidebar.button)
+    assert "Refresh NBA now" in at.main.button(key="nba_refresh").label
+    seq = _walk(at.main)
+    order = [_find(seq, _has(CENTER_NBA, "markdown")), _find(seq, _has("Last refreshed:", "markdown")),
+             _find(seq, _is_key("nba_refresh")), _find(seq, _has("Everything refreshed", "expander")),
+             _find(seq, _is_key("nba_slate")), _find(seq, _is_key("nba_contest_label")),
+             _find(seq, lambda n: getattr(n, "type", "") == "popover"), _find(seq, _has("<b>Games</b>", "markdown")),
+             _find(seq, lambda n: getattr(n, "type", "") == "tab_container")]
+    assert order == sorted(order)
+    assert not [p for p in _walk(at.sidebar) if getattr(p, "type", "") == "popover"]
+    sidebar_md = " ".join(m.value for m in at.sidebar.markdown)
+    assert "### 🏀 NBA DFS" in sidebar_md
+    assert any("sims" in c.value for c in at.sidebar.caption)      # slate stats stay in the sidebar
+
+
+def test_nba_header_hosted_get_latest(monkeypatch, nba_pub, tmp_path):
+    pub, _ = nba_pub
+    at = _app(monkeypatch, _with_steps(pub, tmp_path / "p"), "1")
+    assert not at.exception
+    assert not any(b.key == "nba_get_latest" for b in at.sidebar.button)
+    assert not any(b.key == "nba_refresh" for b in at.button)
+    seq = _walk(at.main)
+    order = [_find(seq, _has("Last refreshed:", "markdown")), _find(seq, _is_key("nba_get_latest")),
+             _find(seq, _has("Everything refreshed", "expander")), _find(seq, _is_key("nba_slate"))]
+    assert order == sorted(order)
+    assert any("Hosted copy" in c.value for c in at.sidebar.caption)
+    at.button(key="nba_get_latest").click().run()
+    assert not at.exception
+    seq = _walk(at.main)
+    up = _find(seq, _has("Up to date"))
+    assert _find(seq, _has(CENTER_NBA, "markdown")) < up < _find(seq, _has("Last refreshed:", "markdown"))
+
+
+def test_nba_header_without_slate(monkeypatch, tmp_path):
+    (tmp_path / "nba").mkdir()
+    (tmp_path / "nba" / "slates.json").write_text("[]")
+    (tmp_path / "nba" / "run_status.json").write_text(json.dumps({"stage": "nba", "ok": True, "steps": [
+        {"name": "nba_salaries", "ok": True, "message": "no NBA slate today"}]}))
+    at = _app(monkeypatch, tmp_path, "0")
+    assert not at.exception
+    assert CENTER_NBA in at.main.markdown[0].value
+    seq = _walk(at.main)
+    order = [_find(seq, _has(CENTER_NBA, "markdown")), _find(seq, _has("Next automatic build:")),
+             _find(seq, _is_key("nba_refresh")), _find(seq, _has("Everything refreshed", "expander")),
+             _find(seq, _has("No NBA slate today")), _find(seq, _has("📒 My Results"))]
+    assert order == sorted(order)
+    hosted = _app(monkeypatch, tmp_path, "1")
+    assert not hosted.exception
+    assert any(b.key == "nba_get_latest" for b in hosted.main.button)
