@@ -1333,3 +1333,73 @@ def test_nba_header_without_slate(monkeypatch, tmp_path):
     hosted = _app(monkeypatch, tmp_path, "1")
     assert not hosted.exception
     assert any(b.key == "nba_get_latest" for b in hosted.main.button)
+
+
+# ── matchup column (defense vs position) ───────────────────────────────────────────────────────────────
+
+GOOD = "#2e7d32"
+
+
+def _mu_frame(rated=True):
+    """Two players from the nba_pub-shaped pool: the first rated "Good · 8th-easiest for G", the second unrated."""
+    df = pd.DataFrame({"slot": ["PG", "C"], "dk_id": [1, 2], "name": ["Ann Guard", "Cal Center"],
+                       "positions": ["PG/SG", "C"], "team": ["BOS", "BOS"], "opp": ["NYK", "NYK"],
+                       "salary": [8000, 6000], "median": [40.0, 30.0], "floor": [30.0, 20.0], "ceiling": [55.0, 45.0],
+                       "own_pct": [20.0, 8.0], "tier": ["Popular", "Moderate"], "status": ["", ""],
+                       "value": [5.0, 5.0], "playable": [True, True]})
+    if rated:
+        df = df.assign(mu_group=["G", "C"], mu_rank=[8.0, np.nan], mu_ratio=[1.05, np.nan], mu_label=["Good", ""],
+                       mu_color=[GOOD, ""], mu_text=["Good · 8th-easiest for G", ""])
+    return df
+
+
+def _cell_css(styler, col):
+    styles = styler._compute().ctx
+    j = list(styler.data.columns).index(col)
+    return ["; ".join(f"{k}: {v}" for k, v in styles.get((i, j), [])) for i in range(len(styler.data))]
+
+
+def test_lineup_table_matchup_column():
+    from nbadfs_app import views
+    st_ = views.lineup_table(_mu_frame())
+    cols = list(st_.data.columns)
+    assert cols[cols.index("Team") + 1] == "Matchup"
+    assert list(st_.data["Matchup"]) == ["vs NYK · Good · 8th-easiest for G", "vs NYK"]
+    css = _cell_css(st_, "Matchup")
+    assert f"background-color: {GOOD}" in css[0] and "color: white" in css[0]
+    assert css[1] == ""                                                  # unrated: no background, no white text
+
+
+def test_pool_table_matchup_replaces_opp():
+    from nbadfs_app import views
+    st_ = views.pool_table(_mu_frame())
+    cols = list(st_.data.columns)
+    assert "Opp" not in cols and cols[cols.index("Team") + 1] == "Matchup"
+    assert list(st_.data["Matchup"]) == ["vs NYK · Good · 8th-easiest for G", "vs NYK"]
+    css = _cell_css(st_, "Matchup")
+    assert f"background-color: {GOOD}" in css[0] and css[1] == ""
+
+
+def test_old_pool_without_matchup_columns():
+    from nbadfs_app import views
+    old = _mu_frame(rated=False)
+    for st_ in (views.lineup_table(old), views.pool_table(old)):
+        assert list(st_.data["Matchup"]) == ["vs NYK", "vs NYK"]
+        assert _cell_css(st_, "Matchup") == ["", ""]
+        st_.to_html()                                                    # renders without error
+    assert views.matchup_tag(old.iloc[0]) == "vs NYK"
+
+
+def test_swap_line_matchup_tag(monkeypatch, nba_pub):
+    from nbadfs_app import views
+    df = _mu_frame()
+    tag = views.matchup_tag(df.iloc[0])
+    assert f"background:{GOOD}" in tag and "color:#fff" in tag and "vs NYK · Good · 8th-easiest for G</span>" in tag
+    assert views.matchup_tag(df.iloc[1]) == "vs NYK"                      # unrated: plain text, no colored chip
+    line = views.swap_text(df.iloc[1], df.iloc[0], 0.012)
+    assert line.startswith("Swap **Cal Center** → **Ann Guard** (PG/SG, BOS, ")
+    assert f"%) {tag} · +\\$2,000 · ▲ +1.2 pts" in line
+    at = _app(monkeypatch, nba_pub[0], "1")                              # old pool (no ratings): plain "vs OPP"
+    assert not at.exception
+    lines = _swap_lines(at)
+    assert lines and all("%) vs " in s and ">vs " not in s for s in lines)

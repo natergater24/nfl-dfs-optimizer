@@ -62,7 +62,9 @@ KEY_MARKDOWN = (
     "- **Popular** 10–25%\n"
     "- **Moderate** 5–10%\n"
     "- 💎 **Contrarian** under 5% · if he hits, you pass most of the field\n\n"
-    "_Cash games: lean Chalk. Tournaments: mix in Moderate/Contrarian._")
+    "_Cash games: lean Chalk. Tournaments: mix in Moderate/Contrarian._\n\n"
+    "**Matchup** — DraftKings points the opponent allowed to that position group (guards / forwards / centers) "
+    "over its last 10 games; 1st-easiest = allows the most.")
 
 
 def player_label(row, dk_id=None, started=()) -> str:
@@ -121,28 +123,74 @@ def delta_text(delta: float) -> str:
     return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.1f} pts"
 
 
+def _mu(row_or_df, col: str):
+    """mu_text / mu_color as "" where missing (pools built before matchup ratings have no mu_* columns)."""
+    if isinstance(row_or_df, pd.DataFrame):
+        if col not in row_or_df.columns:
+            return [""] * len(row_or_df)
+        return ["" if pd.isna(v) else str(v) for v in row_or_df[col]]
+    v = row_or_df.get(col, "")
+    return "" if pd.isna(v) else str(v)
+
+
+def matchup_cells(df: pd.DataFrame) -> list[str]:
+    """"vs OPP · Good · 8th-easiest for G", or just "vs OPP" when unrated."""
+    return [f"vs {o} · {t}" if t else f"vs {o}" for o, t in zip(df["opp"].astype(str), _mu(df, "mu_text"))]
+
+
+def _style_matchup(view: pd.DataFrame, df: pd.DataFrame):
+    """view.style with the Matchup cells colored by mu_color; unrated cells stay unstyled."""
+    colors = _mu(df, "mu_color")
+    css = ui._matchup_css(colors)
+    return view.style.apply(lambda col: [c if colors[i] else "" for i, c in enumerate(css(col))],
+                            subset=["Matchup"])
+
+
+def matchup_tag(row) -> str:
+    """The incoming player's matchup for a swap line: a colored chip when rated, else plain "vs OPP"."""
+    text, color = _mu(row, "mu_text"), _mu(row, "mu_color")
+    if not text or not color:
+        return f"vs {row['opp']}"
+    return (f"<span style='background:{color};color:#fff;font-weight:600;font-size:12px;"
+            f"padding:1px 6px;border-radius:4px'>vs {row['opp']} · {text}</span>")
+
+
+def swap_text(o, n, delta) -> str:
+    """Markdown for one swap: out player `o` → in player `n` (pool rows), with n's matchup tag."""
+    diff = int(n["salary"]) - int(o["salary"])
+    shown = round(float(delta) * 100, 1)
+    arrow = "▲" if shown > 0 else "▼" if shown < 0 else "＝"
+    oc = ui.injury_chip(o.get("inj_tag", ""), o.get("lean", ""))
+    nc = ui.injury_chip(n.get("inj_tag", ""), n.get("lean", ""))
+    return (f"Swap **{ui.safe(o['name'])}**{' ' + oc if oc else ''} → **{ui.safe(n['name'])}**"
+            f"{' ' + nc if nc else ''} "
+            f"({n['positions']}, {n['team']}, {ui.TIER_ICON[n['tier']]} "
+            f"{n['own_pct']:.1f}%) {matchup_tag(n)} · {'+' if diff >= 0 else '−'}\\${abs(diff):,} · "
+            f"{arrow} {delta_text(delta)}")
+
+
 def lineup_table(df: pd.DataFrame):
     view = pd.DataFrame({
         "Slot": df["slot"].to_numpy(), "Player": ui.names_with_chips(df), "Team": df["team"].to_numpy(),
-        "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(), "Floor": df["floor"].to_numpy(),
+        "Matchup": matchup_cells(df), "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(), "Floor": df["floor"].to_numpy(),
         "Ceiling": df["ceiling"].to_numpy(), "Own %": df["own_pct"].to_numpy(),
         "Tier": df["tier"].map(ui.TIER_ICON).to_numpy()})
-    return view.style.format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}", "Ceiling": "{:.1f}",
-                              "Own %": "{:.0f}%"})
+    return _style_matchup(view, df).format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}",
+                                            "Ceiling": "{:.1f}", "Own %": "{:.0f}%"})
 
 
 def pool_table(df: pd.DataFrame):
     view = pd.DataFrame({
         "Player": ui.names_with_chips(df), "Pos": df["positions"].to_numpy(), "Team": df["team"].to_numpy(),
-        "Opp": df["opp"].to_numpy(), "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(),
+        "Matchup": matchup_cells(df), "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(),
         "Floor": df["floor"].to_numpy(), "Ceiling": df["ceiling"].to_numpy(), "Pts/$1K": df["value"].to_numpy(),
         "Own %": df["own_pct"].to_numpy(), "Tier": df["tier"].map(ui.TIER_ICON).to_numpy()})
     if ui.has_injury_data(df):
         view["News"] = [ui.news_text(r) for _, r in df.iterrows()]
     else:
         view["Status"] = df["status"].fillna("").to_numpy()
-    return view.style.format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}", "Ceiling": "{:.1f}",
-                              "Pts/$1K": "{:.2f}", "Own %": "{:.1f}%"})
+    return _style_matchup(view, df).format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}",
+                                            "Ceiling": "{:.1f}", "Pts/$1K": "{:.2f}", "Own %": "{:.1f}%"})
 
 
 def pool_view(pool, positions, tiers, sort_label, injured_only=False):
@@ -632,17 +680,8 @@ def _recommended(sd: data.SlateData, key: str, now=None) -> None:
         if int(s.out_id) not in ids or int(s.in_id) not in by.index or {int(s.out_id), int(s.in_id)} & started:
             continue                                              # after a tip: no swaps touching started games
         o, n = by.loc[int(s.out_id)], by.loc[int(s.in_id)]
-        diff = int(n.salary) - int(o.salary)
-        shown = round(float(s.delta) * 100, 1)
-        arrow = "▲" if shown > 0 else "▼" if shown < 0 else "＝"
         c = st.columns([7, 1], vertical_alignment="center")
-        oc = ui.injury_chip(o.get("inj_tag", ""), o.get("lean", ""))
-        nc = ui.injury_chip(n.get("inj_tag", ""), n.get("lean", ""))
-        c[0].markdown(f"Swap **{ui.safe(o['name'])}**{' ' + oc if oc else ''} → **{ui.safe(n['name'])}**"
-                      f"{' ' + nc if nc else ''} "
-                      f"({n.positions}, {n.team}, {ui.TIER_ICON[n.tier]} "
-                      f"{n.own_pct:.1f}%) · {'+' if diff >= 0 else '−'}\\${abs(diff):,} · "
-                      f"{arrow} {delta_text(s.delta)}", unsafe_allow_html=True)
+        c[0].markdown(swap_text(o, n, s.delta), unsafe_allow_html=True)
         if c[1].button("Apply", key=f"nba_apply_{key}_{i}"):
             new = list(ids)
             slot = new.index(int(s.out_id))

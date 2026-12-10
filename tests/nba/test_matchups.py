@@ -56,9 +56,13 @@ def test_dk_points_bonus():
 
 
 def test_espn_codes_map_to_dk():
-    dvp = M.defense_vs_position(box_scores())
+    espn = ["GS", "NO", "NY", "SA", "UTAH", "WSH", "PHX"]                  # ESPN's real codes, hard-coded
+    dk = ["GSW", "NOP", "NYK", "SAS", "UTA", "WAS", "PHO"]
+    teams = [t for t in sorted(TEAM_ABBR.values()) if t not in dk] + espn
+    dvp = M.defense_vs_position(box_scores(teams))
+    assert set(dk) <= set(dvp["defense"])
     assert set(TEAM_ABBR.values()) == set(dvp["defense"])
-    assert {"GS", "NO", "NY", "SA", "UTAH", "WSH", "PHX"}.isdisjoint(set(dvp["defense"]))
+    assert set(espn).isdisjoint(set(dvp["defense"]))
     assert set(dvp["group"]) == {"G", "F", "C"} and len(dvp) == 90
     assert dvp.groupby("group")["rank"].min().eq(1).all()
 
@@ -67,11 +71,8 @@ def test_add_matchups_text_and_colors():
     pool = slate_pool(n_games=1, per_team=3)
     pool.loc[0, "positions"] = "PG/SG"
     pool.loc[1, "positions"] = "C"
-    opp0, opp1 = pool.loc[0, "opp"], pool.loc[1, "opp"]
+    opp0 = pool.loc[0, "opp"]
     dvp = pd.DataFrame({"defense": [opp0], "group": ["G"], "allowed": [45.0], "ratio": [1.05], "rank": [8]})
-    if opp1 == opp0:
-        dvp = pd.concat([dvp, pd.DataFrame({"defense": [opp0], "group": ["F"], "allowed": [40.0],
-                                            "ratio": [0.9], "rank": [20]})])
     out = M.add_matchups(pool, dvp)
     assert len(out) == len(pool)
     assert out.loc[0, "mu_group"] == "G" and out.loc[0, "mu_rank"] == 8
