@@ -6,8 +6,8 @@
   "source": "draftkings",
   "players": 624,
   "fetched_at": "2026-12-08T14:42:12",
-  "built_at": "2026-12-08T14:45:56",
-  "built_at_utc": "2026-12-08T19:45:56+00:00",
+  "built_at": "2026-12-10T09:03:44",
+  "built_at_utc": "2026-12-10T14:03:44+00:00",
   "n_sims": 10000,
   "match_rate": 0.8503937007874016,
   "unmatched": [
@@ -88,8 +88,8 @@
     "Xavier Guillory",
     "Zach Wood"
   ],
-  "vegas_fetched_at": "2026-12-08T14:05:01",
-  "odds_requests_remaining": "464",
+  "vegas_fetched_at": "2026-12-10T09:00:06",
+  "odds_requests_remaining": "460",
   "slate_date": "2026-12-13",
   "ownership_model_weeks": null
 }
