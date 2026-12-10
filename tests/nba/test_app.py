@@ -1418,3 +1418,15 @@ def test_builder_records_use_defense_matchup(nba_pub):
     assert (recs[first]["mu_label"], recs[first]["mu_color"]) == ("Good", "#2e7d32")
     other = next(r for d, r in recs.items() if d != first)
     assert other["mu_label"].endswith("implied")          # unrated players keep the implied-total chip
+
+
+def test_recommended_lineups_carry_matchup(nba_pub):
+    import pandas as pd
+    from nbadfs_app import data
+    pub, _ = nba_pub
+    f = pub / "nba" / "901" / "pool.parquet"
+    pool = pd.read_parquet(f)
+    pool["mu_label"], pool["mu_color"], pool["mu_text"] = "Good", "#2e7d32", "Good · 8th-easiest for G"
+    pool.to_parquet(f)
+    sd = data.load_slate(pub / "nba", 901)
+    assert (sd.lineups["mu_text"] == "Good · 8th-easiest for G").all()

@@ -206,12 +206,15 @@ def slate_stamp(nba_dir: Path, dg) -> tuple:
     return tuple((f.name, f.stat().st_mtime) for f in sorted(folder.glob("*")) if f.is_file())
 
 
+LINEUP_MATCHUP = ["mu_group", "mu_rank", "mu_ratio", "mu_label", "mu_color", "mu_text"]
+
+
 def load_slate(nba_dir: Path, dg) -> SlateData:
     """One slate's published files. The pool is read as-is: its row order is the order the build simulated."""
     folder = Path(nba_dir) / str(dg)
     pool = pd.read_parquet(folder / "pool.parquet")
     pool["slots"] = [list(s) for s in pool["slots"]]
-    extra = [c for c in LINEUP_INJURY if c in pool.columns]          # builds made before injury tags have none
+    extra = [c for c in (*LINEUP_INJURY, *LINEUP_MATCHUP) if c in pool.columns]   # older builds lack these
     lineups = pd.read_parquet(folder / "lineups.parquet").merge(pool[["dk_id", *LINEUP_INFO, *extra]], on="dk_id",
                                                                 how="left")
     bk = folder / "injury_backups.parquet"
