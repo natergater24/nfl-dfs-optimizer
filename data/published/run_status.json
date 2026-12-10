@@ -39,5 +39,6 @@
       "ok": true,
       "message": "3 of 3 other slate(s) built: Thu-Mon, Sun-Mon, Early Only"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }

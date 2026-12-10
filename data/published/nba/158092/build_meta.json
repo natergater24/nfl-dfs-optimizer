@@ -1,0 +1,79 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9754098360655737,
+  "sims_fingerprint": "80985f1bbffabc8a953a773883817b2c9b514ae3ef7135d08dd09f27afe53b75",
+  "built_at_utc": "2026-12-10T19:00:52+00:00",
+  "games": [
+    {
+      "game": "CHI@ORL",
+      "away": "CHI",
+      "home": "ORL",
+      "tip": "2026-12-10T19:00:00",
+      "total": 221.5,
+      "home_spread": -8.5
+    },
+    {
+      "game": "DET@PHI",
+      "away": "DET",
+      "home": "PHI",
+      "tip": "2026-12-10T19:00:00",
+      "total": 214.0,
+      "home_spread": -4.5
+    },
+    {
+      "game": "IND@WAS",
+      "away": "IND",
+      "home": "WAS",
+      "tip": "2026-12-10T19:00:00",
+      "total": 233.0,
+      "home_spread": 5.5
+    },
+    {
+      "game": "NYK@CHA",
+      "away": "NYK",
+      "home": "CHA",
+      "tip": "2026-12-10T19:00:00",
+      "total": 208.0,
+      "home_spread": 4.5
+    },
+    {
+      "game": "CLE@MIA",
+      "away": "CLE",
+      "home": "MIA",
+      "tip": "2026-12-10T19:30:00",
+      "total": 233.5,
+      "home_spread": -1.5
+    },
+    {
+      "game": "NOP@BKN",
+      "away": "NOP",
+      "home": "BKN",
+      "tip": "2026-12-10T19:30:00",
+      "total": 229.0,
+      "home_spread": 0.0
+    },
+    {
+      "game": "POR@DAL",
+      "away": "POR",
+      "home": "DAL",
+      "tip": "2026-12-10T20:00:00",
+      "total": 226.0,
+      "home_spread": -1.5
+    },
+    {
+      "game": "TOR@MIL",
+      "away": "TOR",
+      "home": "MIL",
+      "tip": "2026-12-10T20:00:00",
+      "total": 227.5,
+      "home_spread": 6.5
+    }
+  ],
+  "draft_group_id": 158092,
+  "name": "Main",
+  "start": "2026-12-10T19:00:00",
+  "n_games": 8,
+  "odds_remaining": "458",
+  "slate_date": "2026-12-10"
+}

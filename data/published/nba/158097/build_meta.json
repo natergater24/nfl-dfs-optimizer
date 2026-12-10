@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 1.0,
+  "sims_fingerprint": "f8db95f44c2502ef3c92400af6f8c7258f1f4140986638f0767fdb8d2e04c6a2",
+  "built_at_utc": "2026-12-10T19:01:46+00:00",
+  "games": [
+    {
+      "game": "POR@DAL",
+      "away": "POR",
+      "home": "DAL",
+      "tip": "2026-12-10T20:00:00",
+      "total": 226.0,
+      "home_spread": -1.5
+    },
+    {
+      "game": "TOR@MIL",
+      "away": "TOR",
+      "home": "MIL",
+      "tip": "2026-12-10T20:00:00",
+      "total": 227.5,
+      "home_spread": 6.5
+    }
+  ],
+  "draft_group_id": 158097,
+  "name": "Turbo",
+  "start": "2026-12-10T20:00:00",
+  "n_games": 2,
+  "odds_remaining": "458",
+  "slate_date": "2026-12-10"
+}
