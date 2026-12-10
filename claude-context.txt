@@ -271,3 +271,14 @@ Docs brought up to date against the code (USER_MANUAL, README, specs, plans). Cu
   kinds: my_lineup ("My Lineup build") and repick ("Late-swap re-pick"); Mac downloads only.
 - Results tab is reachable on off days. Slate picker shows "Not built yet: ..." for lobby slates not built.
 - Status: built; first real NBA entry-history/standings files pending (spec 6: check Sport == NBA, EntryId == Entry_Key).
+
+2026-12-10 Header layout + NBA matchups - branch layout-matchups, plan docs/superpowers/plans/2026-12-10-layout-and-nba-matchups.md
+- Both pages: centered markdown <h1> title; row [Last refreshed | refresh/Get latest button | ui.refresh_status];
+  row [Slate selectbox | contest selectbox | Key popover]. Slate is a selectbox (keys nfl_slate / nba_slate unchanged).
+  NBA refresh/Get latest and Key moved from the sidebar to the main page.
+- nbadfs/matchups.py: download_boxscores (sportsdataverse espn_nba_player_boxscores player_box_<year>.parquet),
+  ESPN_TO_DK, defense_vs_position (last 10 games, groups G/F/C, rank 1 = most allowed), add_matchups -> pool mu_group,
+  mu_rank (float, NaN unrated), mu_ratio, mu_label, mu_color, mu_text. Called at the end of build_slate (display-only;
+  after sims/lineups/backups). Box failure -> WARNING in the step message, no ratings, build continues.
+- nbadfs_app: data.load_slate merges LINEUP_MATCHUP into lineups; views lineup_table/pool_table Matchup column,
+  swap_text tag, builder_records chips prefer mu_* (implied-total fallback). results.player_day_rows copies mu_*.
