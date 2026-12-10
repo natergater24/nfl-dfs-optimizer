@@ -217,6 +217,10 @@ def builder_records(pool: pd.DataFrame, weights: dict, lineup_ids=(), started=()
     play["mu_color"] = "#5b6770"
     play["mu_text"] = ["Team implied total (league average — no Vegas line yet)" if m else "Team implied total (Vegas)"
                        for m in play["line_missing"].astype(bool)]
+    if "mu_label" in pool.columns:                      # defense-vs-position rating wins where the build has one
+        rated = pool.loc[play.index, "mu_label"].fillna("").astype(str) != ""
+        for c in ("mu_label", "mu_color", "mu_text"):
+            play.loc[rated, c] = pool.loc[play.index[rated], c]
     play["slots"] = [list(s) for s in play["slots"]]
     add_injury_fields(play)
     recs = play[BUILDER_FIELDS].round(3).to_dict("records")

@@ -1403,3 +1403,18 @@ def test_swap_line_matchup_tag(monkeypatch, nba_pub):
     assert not at.exception
     lines = _swap_lines(at)
     assert lines and all("%) vs " in s and ">vs " not in s for s in lines)
+
+
+def test_builder_records_use_defense_matchup(nba_pub):
+    from nbadfs_app import data, views
+    pub, _ = nba_pub
+    sd = data.load_slate(pub / "nba", 901)
+    pool = sd.pool.copy()
+    pool["mu_label"], pool["mu_color"], pool["mu_text"] = "", "", ""
+    first = int(pool.loc[pool["playable"].astype(bool), "dk_id"].iloc[0])
+    i = pool.index[pool["dk_id"] == first][0]
+    pool.loc[i, ["mu_label", "mu_color", "mu_text"]] = ["Good", "#2e7d32", "Good · 8th-easiest for G"]
+    recs = {r["dk_id"]: r for r in views.builder_records(pool, {"median": 1.0})}
+    assert (recs[first]["mu_label"], recs[first]["mu_color"]) == ("Good", "#2e7d32")
+    other = next(r for d, r in recs.items() if d != first)
+    assert other["mu_label"].endswith("implied")          # unrated players keep the implied-total chip
