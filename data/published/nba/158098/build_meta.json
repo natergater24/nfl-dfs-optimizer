@@ -1,16 +1,16 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.984,
-  "sims_fingerprint": "0c3d1857a4ba571be3715a6ef5933e48cfa2ff781651d744a7268db64e4d86bf",
-  "built_at_utc": "2026-12-10T19:02:23+00:00",
+  "stats_match_rate": 0.9838709677419355,
+  "sims_fingerprint": "c782fe75c44ff84f0975d970aac5d9dc8e8db135dfcdc3dcccb134d5d9099aab",
+  "built_at_utc": "2026-12-10T23:32:06+00:00",
   "games": [
     {
       "game": "DEN@GSW",
       "away": "DEN",
       "home": "GSW",
       "tip": "2026-12-10T22:00:00",
-      "total": 233.0,
+      "total": 233.5,
       "home_spread": 1.5
     },
     {
@@ -18,8 +18,8 @@
       "away": "MIN",
       "home": "SAC",
       "tip": "2026-12-10T22:00:00",
-      "total": 215.5,
-      "home_spread": 9.5
+      "total": 216.5,
+      "home_spread": 10.5
     },
     {
       "game": "UTA@LAL",
@@ -34,14 +34,14 @@
       "away": "HOU",
       "home": "LAC",
       "tip": "2026-12-10T22:30:00",
-      "total": 221.0,
-      "home_spread": 9.25
+      "total": 220.5,
+      "home_spread": 9.0
     }
   ],
   "draft_group_id": 158098,
   "name": "Night",
   "start": "2026-12-10T22:00:00",
   "n_games": 4,
-  "odds_remaining": "458",
+  "odds_remaining": "456",
   "slate_date": "2026-12-10"
 }
