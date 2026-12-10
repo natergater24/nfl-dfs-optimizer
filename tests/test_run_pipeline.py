@@ -648,6 +648,11 @@ def nba_env(tmp_path, monkeypatch):
     monkeypatch.setattr(run_pipeline.nba_vegas, "fetch_odds", odds)
     monkeypatch.setattr(config, "odds_api_key", lambda: "k")
     monkeypatch.setattr(run_pipeline.nba_stats, "download_season", lambda y, d: None)
+    from tests.nba.slate_fixture import box_scores
+    box_p = tmp_path / "raw" / "nba" / "stats" / "player_box_2027.parquet"
+    box_p.parent.mkdir(parents=True, exist_ok=True)
+    box_scores().to_parquet(box_p)
+    monkeypatch.setattr(run_pipeline.nba_matchups, "download_boxscores", lambda y, d: box_p)
     sample = pd.read_parquet(FIXD / "nba_espn_season_sample.parquet")
     monkeypatch.setattr(run_pipeline, "_nba_rates", lambda y: run_pipeline.nba_stats.player_rates(sample[sample.season == y]))
     import nbadfs.build as nb
@@ -1112,6 +1117,47 @@ def test_nba_build_survives_injury_code_crash(nba_env, monkeypatch):
     assert msg.startswith("1 of 1 NBA slate(s) built") and "; WARNING: injury news unavailable (RuntimeError)" in msg
     pool = pd.read_parquet(tmp_path / "published" / "nba" / "155547" / "pool.parquet").set_index("name")
     assert pool.at["Mikal Bridges", "inj_tag"] == "Q" and pool.at["Mikal Bridges", "play_prob"] == config.Q_PLAY_PROB
+
+
+def test_nba_build_adds_matchup_ratings(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    _one_slate(monkeypatch)
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    steps = {s["name"]: s["message"] for s in _status(tmp_path)["steps"]}
+    assert "matchup" not in steps["nba_build"] and "WARNING" not in steps["nba_stats_if_missing"]
+    pool = pd.read_parquet(tmp_path / "published" / "nba" / "155547" / "pool.parquet")
+    assert {"mu_group", "mu_rank", "mu_ratio", "mu_label", "mu_color", "mu_text"} <= set(pool.columns)
+    assert (pool["mu_label"] != "").all() and pool["mu_text"].str.contains("-easiest for ").all()
+
+
+def test_build_without_boxscores_warns(nba_env, monkeypatch):
+    import requests
+    tmp_path, _ = nba_env
+    _one_slate(monkeypatch)
+    (tmp_path / "raw" / "nba" / "stats" / "player_box_2027.parquet").unlink()
+
+    def down(y, d):
+        raise requests.ConnectionError("no network")
+    monkeypatch.setattr(run_pipeline.nba_matchups, "download_boxscores", down)
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    steps = {s["name"]: s["message"] for s in _status(tmp_path)["steps"]}
+    assert steps["nba_stats_if_missing"].endswith("; WARNING: matchup ratings unavailable (ConnectionError)")
+    assert steps["nba_build"].startswith("1 of 1 NBA slate(s) built")
+    assert steps["nba_build"].endswith("; WARNING: matchup ratings unavailable (FileNotFoundError)")
+    pool = pd.read_parquet(tmp_path / "published" / "nba" / "155547" / "pool.parquet")
+    assert "mu_label" not in pool.columns and len(pool)
+
+
+def test_build_with_empty_boxscores_warns(nba_env, monkeypatch):
+    tmp_path, _ = nba_env
+    _one_slate(monkeypatch)
+    box_scores_p = tmp_path / "raw" / "nba" / "stats" / "player_box_2027.parquet"
+    pd.read_parquet(box_scores_p).head(0).to_parquet(box_scores_p)
+    assert run_pipeline.main(["--stage", "nba", "--today", NBA_DAY]) == 0
+    msg = [s for s in _status(tmp_path)["steps"] if s["name"] == "nba_build"][0]["message"]
+    assert msg.startswith("1 of 1 NBA slate(s) built") and msg.endswith("; WARNING: matchup ratings unavailable (ValueError)")
+    pool = pd.read_parquet(tmp_path / "published" / "nba" / "155547" / "pool.parquet")
+    assert "mu_label" not in pool.columns
 
 
 def _fake_res(pool_base):
