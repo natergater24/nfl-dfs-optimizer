@@ -1,25 +1,25 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.978021978021978,
-  "sims_fingerprint": "51f879aac959a81dafcfac3dea3a7163faff3ef409ad1d941ac08e6b1a7cd44d",
-  "built_at_utc": "2026-12-12T19:06:27+00:00",
+  "stats_match_rate": 0.9779005524861878,
+  "sims_fingerprint": "db0ba5c72d82c8bc8a542098f518b6a7352f6e7772ef9189640efb6fcdd1311c",
+  "built_at_utc": "2026-12-12T23:40:12+00:00",
   "games": [
     {
       "game": "CHA@WAS",
       "away": "CHA",
       "home": "WAS",
       "tip": "2026-12-12T19:00:00",
-      "total": 214.5,
-      "home_spread": 1.0
+      "total": 215.5,
+      "home_spread": 1.5
     },
     {
       "game": "ORL@PHI",
       "away": "ORL",
       "home": "PHI",
       "tip": "2026-12-12T19:30:00",
-      "total": 213.5,
-      "home_spread": -2.5
+      "total": 212.5,
+      "home_spread": -2.0
     },
     {
       "game": "GSW@CLE",
@@ -58,6 +58,6 @@
   "name": "Main",
   "start": "2026-12-12T19:00:00",
   "n_games": 6,
-  "odds_remaining": "454",
+  "odds_remaining": "452",
   "slate_date": "2026-12-12"
 }

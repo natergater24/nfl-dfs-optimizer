@@ -2,8 +2,8 @@
   "n_sims": 10000,
   "seed": 20261023,
   "stats_match_rate": 1.0,
-  "sims_fingerprint": "facded8ef82faf9b42735b2adf2befb3ae3ae685d6c2b37b6feba440db21d898",
-  "built_at_utc": "2026-12-12T19:07:00+00:00",
+  "sims_fingerprint": "7135bf8fcfe4bf84ee67c37635ea0b44df54a16d1b96aaf9341fbca4a1d4f91f",
+  "built_at_utc": "2026-12-12T23:40:44+00:00",
   "games": [
     {
       "game": "NYK@MIA",
@@ -26,6 +26,6 @@
   "name": "Turbo",
   "start": "2026-12-12T20:30:00",
   "n_games": 2,
-  "odds_remaining": "454",
+  "odds_remaining": "452",
   "slate_date": "2026-12-12"
 }
