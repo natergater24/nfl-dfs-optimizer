@@ -1,1 +1,34 @@
-[]
+[
+  {
+    "draft_group_id": 158217,
+    "name": "Main",
+    "start": "2026-12-12T19:00:00",
+    "games": 6,
+    "day": "2026-12-12",
+    "published": true
+  },
+  {
+    "draft_group_id": 158221,
+    "name": "Turbo",
+    "start": "2026-12-12T19:30:00",
+    "games": 2,
+    "day": "2026-12-12",
+    "published": true
+  },
+  {
+    "draft_group_id": 158222,
+    "name": "Turbo",
+    "start": "2026-12-12T20:30:00",
+    "games": 2,
+    "day": "2026-12-12",
+    "published": true
+  },
+  {
+    "draft_group_id": 158223,
+    "name": "Night",
+    "start": "2026-12-12T21:30:00",
+    "games": 2,
+    "day": "2026-12-12",
+    "published": true
+  }
+]

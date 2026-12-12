@@ -1,36 +1,36 @@
 {
   "stage": "nba",
-  "started": "2026-12-11T14:00:06",
-  "finished": "2026-12-11T14:00:07",
+  "started": "2026-12-12T14:05:43",
+  "finished": "2026-12-12T14:07:29",
   "ok": true,
   "steps": [
     {
       "name": "nba_salaries",
-      "started": "2026-12-11T14:00:06",
-      "finished": "2026-12-11T14:00:07",
+      "started": "2026-12-12T14:05:43",
+      "finished": "2026-12-12T14:05:45",
       "ok": true,
-      "message": "skipped: no NBA Classic slate today"
+      "message": "4 NBA Classic slate(s): Main (6 games), Turbo (2 games), Turbo (2 games), Night (2 games)"
     },
     {
       "name": "nba_vegas_if_stale",
-      "started": "2026-12-11T14:00:07",
-      "finished": "2026-12-11T14:00:07",
+      "started": "2026-12-12T14:05:45",
+      "finished": "2026-12-12T14:05:45",
       "ok": true,
-      "message": "skipped: no NBA Classic slate today"
+      "message": "8 NBA games listed; Odds API requests remaining: 454"
     },
     {
       "name": "nba_stats_if_missing",
-      "started": "2026-12-11T14:00:07",
-      "finished": "2026-12-11T14:00:07",
+      "started": "2026-12-12T14:05:45",
+      "finished": "2026-12-12T14:05:47",
       "ok": true,
-      "message": "skipped: no NBA Classic slate today"
+      "message": "season stats 2026 and 2027 ready"
     },
     {
       "name": "nba_build",
-      "started": "2026-12-11T14:00:07",
-      "finished": "2026-12-11T14:00:07",
+      "started": "2026-12-12T14:05:47",
+      "finished": "2026-12-12T14:07:29",
       "ok": true,
-      "message": "skipped: no NBA Classic slate today"
+      "message": "4 of 4 NBA slate(s) built"
     }
   ]
 }

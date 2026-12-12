@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 1.0,
+  "sims_fingerprint": "facded8ef82faf9b42735b2adf2befb3ae3ae685d6c2b37b6feba440db21d898",
+  "built_at_utc": "2026-12-12T19:07:00+00:00",
+  "games": [
+    {
+      "game": "NYK@MIA",
+      "away": "NYK",
+      "home": "MIA",
+      "tip": "2026-12-12T20:30:00",
+      "total": 221.5,
+      "home_spread": -2.5
+    },
+    {
+      "game": "MIN@PHX",
+      "away": "MIN",
+      "home": "PHX",
+      "tip": "2026-12-12T21:00:00",
+      "total": null,
+      "home_spread": null
+    }
+  ],
+  "draft_group_id": 158222,
+  "name": "Turbo",
+  "start": "2026-12-12T20:30:00",
+  "n_games": 2,
+  "odds_remaining": "454",
+  "slate_date": "2026-12-12"
+}
