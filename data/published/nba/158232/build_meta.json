@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 1.0,
+  "sims_fingerprint": "52027b49dc501793d5bc1af64352a0204d5912586d712e5aaeac18a576079703",
+  "built_at_utc": "2026-12-13T19:00:25+00:00",
+  "games": [
+    {
+      "game": "BOS@BKN",
+      "away": "BOS",
+      "home": "BKN",
+      "tip": "2026-12-13T15:00:00",
+      "total": 213.5,
+      "home_spread": 7.5
+    },
+    {
+      "game": "TOR@OKC",
+      "away": "TOR",
+      "home": "OKC",
+      "tip": "2026-12-13T15:30:00",
+      "total": 221.5,
+      "home_spread": -4.0
+    }
+  ],
+  "draft_group_id": 158232,
+  "name": "Early",
+  "start": "2026-12-13T15:00:00",
+  "n_games": 2,
+  "odds_remaining": "448",
+  "slate_date": "2026-12-13"
+}
