@@ -11,5 +11,6 @@
       "ok": true,
       "message": "entry history: NFL 19 updated, 16 new; NBA 0 updated, 3 new"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }

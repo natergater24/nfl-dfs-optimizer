@@ -1,26 +1,26 @@
 [
   {
-    "draft_group_id": 158232,
-    "name": "Early",
-    "start": "2026-12-13T15:00:00",
-    "games": 2,
-    "day": "2026-12-13",
-    "published": true
-  },
-  {
-    "draft_group_id": 158234,
+    "draft_group_id": 158247,
     "name": "Main",
-    "start": "2026-12-13T17:00:00",
-    "games": 4,
-    "day": "2026-12-13",
+    "start": "2026-12-14T19:00:00",
+    "games": 8,
+    "day": "2026-12-14",
     "published": true
   },
   {
-    "draft_group_id": 158238,
+    "draft_group_id": 158251,
+    "name": "Turbo",
+    "start": "2026-12-14T20:00:00",
+    "games": 3,
+    "day": "2026-12-14",
+    "published": true
+  },
+  {
+    "draft_group_id": 158252,
     "name": "Night",
-    "start": "2026-12-13T19:00:00",
-    "games": 2,
-    "day": "2026-12-13",
+    "start": "2026-12-14T21:00:00",
+    "games": 3,
+    "day": "2026-12-14",
     "published": true
   }
 ]
