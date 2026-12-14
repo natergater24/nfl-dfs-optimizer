@@ -469,7 +469,7 @@ def render() -> None:
         (messages.error if not flash[0] else messages.warning if "WARNING" in flash[1] else messages.success)(flash[1])
         if len(flash) > 2 and flash[2]:
             messages.code(flash[2])
-    head = st.columns([5, 2, 4], vertical_alignment="center")
+    head = st.columns([5, 2, 4], vertical_alignment="top")
     with head[1]:
         _refresh_button(hosted)
     with head[2]:

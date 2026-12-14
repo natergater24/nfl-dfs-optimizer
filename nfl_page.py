@@ -39,7 +39,7 @@ if data.missing_files(root):
 # data loads (it picks the folder), so the rows are laid out first and the data-dependent parts filled in after.
 st.markdown(TITLE, unsafe_allow_html=True)
 messages = st.container()
-head = st.columns([5, 2, 4], vertical_alignment="center")
+head = st.columns([5, 2, 4], vertical_alignment="top")
 pick = st.columns([3, 3, 1])
 
 others = data.other_slates(root)
