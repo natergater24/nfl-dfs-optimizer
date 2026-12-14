@@ -2,16 +2,16 @@
   "n_sims": 10000,
   "seed": 20261023,
   "stats_match_rate": 1.0,
-  "sims_fingerprint": "feacaad8016471c83855e9281a62ab717a4f45d2827a789678eb67b2814c8b65",
-  "built_at_utc": "2026-12-14T19:01:13+00:00",
+  "sims_fingerprint": "92d3fb0b20f0a12dac5dbd3e7ef819be62e7aec237bf448d8cbdad397d78a290",
+  "built_at_utc": "2026-12-14T23:31:11+00:00",
   "games": [
     {
       "game": "GSW@MEM",
       "away": "GSW",
       "home": "MEM",
       "tip": "2026-12-14T20:00:00",
-      "total": 224.5,
-      "home_spread": 0.0
+      "total": 225.0,
+      "home_spread": -1.0
     },
     {
       "game": "MIA@CHI",
@@ -19,14 +19,14 @@
       "home": "CHI",
       "tip": "2026-12-14T20:00:00",
       "total": 233.5,
-      "home_spread": 8.25
+      "home_spread": 8.5
     },
     {
       "game": "MIL@DAL",
       "away": "MIL",
       "home": "DAL",
       "tip": "2026-12-14T20:00:00",
-      "total": 232.0,
+      "total": 232.5,
       "home_spread": -7.0
     }
   ],
@@ -34,6 +34,6 @@
   "name": "Turbo",
   "start": "2026-12-14T20:00:00",
   "n_games": 3,
-  "odds_remaining": "444",
+  "odds_remaining": "442",
   "slate_date": "2026-12-14"
 }

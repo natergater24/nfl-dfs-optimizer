@@ -1,9 +1,9 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.978494623655914,
-  "sims_fingerprint": "983d9723bb3dc3cb6fdffa77478afd0ca6bff3c27bc6d80a48fffd3a8ac4c330",
-  "built_at_utc": "2026-12-14T19:01:40+00:00",
+  "stats_match_rate": 0.9777777777777777,
+  "sims_fingerprint": "8b3b8b95f12b40a98ea7edc11aab156b206532ce981fde1dbf8b50b4e1e9d71f",
+  "built_at_utc": "2026-12-14T23:31:36+00:00",
   "games": [
     {
       "game": "ATL@PHX",
@@ -18,22 +18,22 @@
       "away": "MIN",
       "home": "UTA",
       "tip": "2026-12-14T21:00:00",
-      "total": 225.5,
-      "home_spread": 4.5
+      "total": 228.5,
+      "home_spread": 5.0
     },
     {
       "game": "NOP@LAL",
       "away": "NOP",
       "home": "LAL",
       "tip": "2026-12-14T22:00:00",
-      "total": 226.5,
-      "home_spread": -7.0
+      "total": 226.0,
+      "home_spread": -7.5
     }
   ],
   "draft_group_id": 158252,
   "name": "Night",
   "start": "2026-12-14T21:00:00",
   "n_games": 3,
-  "odds_remaining": "444",
+  "odds_remaining": "442",
   "slate_date": "2026-12-14"
 }
