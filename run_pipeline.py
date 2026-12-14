@@ -31,6 +31,7 @@ import pandas as pd
 import nbadfs.build
 import nbadfs.config as nba_config
 from nbadfs import dk as nba_dk
+from nbadfs import matchups as nba_matchups
 from nbadfs import results as nba_results
 from nbadfs import stats as nba_stats
 from nbadfs import vegas as nba_vegas
@@ -859,7 +860,28 @@ def step_nba_stats_if_missing(today, args) -> str:
     if stale:
         log.warning("NBA season stats %s could not be refreshed; using cached copies", stale)
         msg += f"; WARNING: season stats {', '.join(map(str, stale))} not refreshed (using the cached copy)"
+    try:     # box scores feed the display-only matchup ratings: never fail the step for them
+        p = nba_matchups.download_boxscores(cur, nba_config.RAW_NBA / "stats")
+        if isinstance(p, Path) and time.time() - p.stat().st_mtime >= nba_stats.MAX_AGE_H * 3600:
+            log.warning("NBA box scores %s could not be refreshed; using the cached copy", cur)
+            msg += f"; WARNING: box scores {cur} not refreshed (using the cached copy)"
+    except Exception as e:  # noqa: BLE001
+        log.warning("NBA box scores %s not downloaded (%s)", cur, type(e).__name__)
+        msg += f"; WARNING: matchup ratings unavailable ({type(e).__name__})"
     return msg
+
+
+def _nba_dvp(year: int) -> tuple[pd.DataFrame | None, str]:
+    """Defense-vs-position ratings from this season's box scores, or (None, warning) when they can't be made."""
+    try:
+        box = pd.read_parquet(nba_config.RAW_NBA / "stats" / f"player_box_{year}.parquet")
+        dvp = nba_matchups.defense_vs_position(box)
+        if dvp.empty:
+            raise ValueError("no box-score rows to rate defenses")
+        return dvp, ""
+    except Exception as e:  # noqa: BLE001 - ratings are display-only; build without them
+        log.warning("NBA matchup ratings unavailable (%s)", type(e).__name__)
+        return None, f"; WARNING: matchup ratings unavailable ({type(e).__name__})"
 
 
 def _nba_rates(year: int) -> pd.DataFrame:
@@ -897,6 +919,7 @@ def step_nba_build(today, args) -> str:
     lines = nba_vegas.team_lines(odds["events"], day)
     cur, last = nba_season_years(day)
     rates_cur, rates_last = _nba_rates(cur), _nba_rates(last)
+    dvp, mu_warn = _nba_dvp(cur)                          # box scores read once per run, shared by every slate
     flags, warnings, built = [], "", 0
     cache, inj_warn, now = None, "", dt.datetime.now(dt.timezone.utc)    # one Sleeper call per run, shared
     for s in slates:
@@ -916,7 +939,7 @@ def step_nba_build(today, args) -> str:
             except Exception as exc:  # noqa: BLE001
                 w = _injury_warning(exc)
             inj_warn = inj_warn or w
-            res = nbadfs.build.build_slate(text, lines, rates_last, rates_cur, injury_info=info)
+            res = nbadfs.build.build_slate(text, lines, rates_last, rates_cur, injury_info=info, dvp=dvp)
             try:   # news for everyone in a recommended lineup or alternate who wasn't fetched before the build
                 res["pool"], w = injuries.add_news(res["pool"], "nba", res["lineups"]["dk_id"], session=cache,
                                                    sleep=_news_sleep)
@@ -943,7 +966,7 @@ def step_nba_build(today, args) -> str:
         _prune_nba_archive(day)
     except Exception as exc:  # noqa: BLE001
         warnings += f"; WARNING: archive prune failed ({type(exc).__name__})"
-    return f"{built} of {len(slates)} NBA slate(s) built{warnings}{inj_warn}"
+    return f"{built} of {len(slates)} NBA slate(s) built{warnings}{inj_warn}{mu_warn}"
 
 
 def step_publish(today, args) -> str:

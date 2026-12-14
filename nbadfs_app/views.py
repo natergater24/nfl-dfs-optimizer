@@ -62,7 +62,9 @@ KEY_MARKDOWN = (
     "- **Popular** 10–25%\n"
     "- **Moderate** 5–10%\n"
     "- 💎 **Contrarian** under 5% · if he hits, you pass most of the field\n\n"
-    "_Cash games: lean Chalk. Tournaments: mix in Moderate/Contrarian._")
+    "_Cash games: lean Chalk. Tournaments: mix in Moderate/Contrarian._\n\n"
+    "**Matchup** — DraftKings points the opponent allowed to that position group (guards / forwards / centers) "
+    "over its last 10 games; 1st-easiest = allows the most.")
 
 
 def player_label(row, dk_id=None, started=()) -> str:
@@ -121,28 +123,74 @@ def delta_text(delta: float) -> str:
     return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.1f} pts"
 
 
+def _mu(row_or_df, col: str):
+    """mu_text / mu_color as "" where missing (pools built before matchup ratings have no mu_* columns)."""
+    if isinstance(row_or_df, pd.DataFrame):
+        if col not in row_or_df.columns:
+            return [""] * len(row_or_df)
+        return ["" if pd.isna(v) else str(v) for v in row_or_df[col]]
+    v = row_or_df.get(col, "")
+    return "" if pd.isna(v) else str(v)
+
+
+def matchup_cells(df: pd.DataFrame) -> list[str]:
+    """"vs OPP · Good · 8th-easiest for G", or just "vs OPP" when unrated."""
+    return [f"vs {o} · {t}" if t else f"vs {o}" for o, t in zip(df["opp"].astype(str), _mu(df, "mu_text"))]
+
+
+def _style_matchup(view: pd.DataFrame, df: pd.DataFrame):
+    """view.style with the Matchup cells colored by mu_color; unrated cells stay unstyled."""
+    colors = _mu(df, "mu_color")
+    css = ui._matchup_css(colors)
+    return view.style.apply(lambda col: [c if colors[i] else "" for i, c in enumerate(css(col))],
+                            subset=["Matchup"])
+
+
+def matchup_tag(row) -> str:
+    """The incoming player's matchup for a swap line: a colored chip when rated, else plain "vs OPP"."""
+    text, color = _mu(row, "mu_text"), _mu(row, "mu_color")
+    if not text or not color:
+        return f"vs {row['opp']}"
+    return (f"<span style='background:{color};color:#fff;font-weight:600;font-size:12px;"
+            f"padding:1px 6px;border-radius:4px'>vs {row['opp']} · {text}</span>")
+
+
+def swap_text(o, n, delta) -> str:
+    """Markdown for one swap: out player `o` → in player `n` (pool rows), with n's matchup tag."""
+    diff = int(n["salary"]) - int(o["salary"])
+    shown = round(float(delta) * 100, 1)
+    arrow = "▲" if shown > 0 else "▼" if shown < 0 else "＝"
+    oc = ui.injury_chip(o.get("inj_tag", ""), o.get("lean", ""))
+    nc = ui.injury_chip(n.get("inj_tag", ""), n.get("lean", ""))
+    return (f"Swap **{ui.safe(o['name'])}**{' ' + oc if oc else ''} → **{ui.safe(n['name'])}**"
+            f"{' ' + nc if nc else ''} "
+            f"({n['positions']}, {n['team']}, {ui.TIER_ICON[n['tier']]} "
+            f"{n['own_pct']:.1f}%) {matchup_tag(n)} · {'+' if diff >= 0 else '−'}\\${abs(diff):,} · "
+            f"{arrow} {delta_text(delta)}")
+
+
 def lineup_table(df: pd.DataFrame):
     view = pd.DataFrame({
         "Slot": df["slot"].to_numpy(), "Player": ui.names_with_chips(df), "Team": df["team"].to_numpy(),
-        "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(), "Floor": df["floor"].to_numpy(),
+        "Matchup": matchup_cells(df), "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(), "Floor": df["floor"].to_numpy(),
         "Ceiling": df["ceiling"].to_numpy(), "Own %": df["own_pct"].to_numpy(),
         "Tier": df["tier"].map(ui.TIER_ICON).to_numpy()})
-    return view.style.format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}", "Ceiling": "{:.1f}",
-                              "Own %": "{:.0f}%"})
+    return _style_matchup(view, df).format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}",
+                                            "Ceiling": "{:.1f}", "Own %": "{:.0f}%"})
 
 
 def pool_table(df: pd.DataFrame):
     view = pd.DataFrame({
         "Player": ui.names_with_chips(df), "Pos": df["positions"].to_numpy(), "Team": df["team"].to_numpy(),
-        "Opp": df["opp"].to_numpy(), "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(),
+        "Matchup": matchup_cells(df), "Salary": df["salary"].to_numpy(), "Median": df["median"].to_numpy(),
         "Floor": df["floor"].to_numpy(), "Ceiling": df["ceiling"].to_numpy(), "Pts/$1K": df["value"].to_numpy(),
         "Own %": df["own_pct"].to_numpy(), "Tier": df["tier"].map(ui.TIER_ICON).to_numpy()})
     if ui.has_injury_data(df):
         view["News"] = [ui.news_text(r) for _, r in df.iterrows()]
     else:
         view["Status"] = df["status"].fillna("").to_numpy()
-    return view.style.format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}", "Ceiling": "{:.1f}",
-                              "Pts/$1K": "{:.2f}", "Own %": "{:.1f}%"})
+    return _style_matchup(view, df).format({"Salary": "${:,.0f}", "Median": "{:.1f}", "Floor": "{:.1f}",
+                                            "Ceiling": "{:.1f}", "Pts/$1K": "{:.2f}", "Own %": "{:.1f}%"})
 
 
 def pool_view(pool, positions, tiers, sort_label, injured_only=False):
@@ -169,6 +217,10 @@ def builder_records(pool: pd.DataFrame, weights: dict, lineup_ids=(), started=()
     play["mu_color"] = "#5b6770"
     play["mu_text"] = ["Team implied total (league average — no Vegas line yet)" if m else "Team implied total (Vegas)"
                        for m in play["line_missing"].astype(bool)]
+    if "mu_label" in pool.columns:                      # defense-vs-position rating wins where the build has one
+        rated = pool.loc[play.index, "mu_label"].fillna("").astype(str) != ""
+        for c in ("mu_label", "mu_color", "mu_text"):
+            play.loc[rated, c] = pool.loc[play.index[rated], c]
     play["slots"] = [list(s) for s in play["slots"]]
     add_injury_fields(play)
     recs = play[BUILDER_FIELDS].round(3).to_dict("records")
@@ -369,30 +421,37 @@ def _load(nba_dir: str, dg: int, stamp: tuple) -> data.SlateData:
     return data.load_slate(Path(nba_dir), dg)
 
 
+TITLE = "<h1 style='text-align:center'>NBA DFS Lineups</h1>"
+
+
 def _sidebar(hosted: bool) -> None:
     with st.sidebar:
         st.markdown("### 🏀 NBA DFS")
         if hosted:
-            if st.button("🔄 Get latest", width="stretch", key="nba_get_latest",
-                         help="Loads the newest NBA lineups your Mac has published."):
-                st.session_state.nba_get_latest_pending = True
-                st.cache_resource.clear()
-                st.rerun()
             st.caption("Hosted copy — the Mac builds NBA lineups at 2:00 PM and 6:30 PM ET and publishes them here.")
-        elif st.button("⟳ Refresh NBA now", width="stretch", key="nba_refresh",
-                       help="Re-fetch today's DraftKings slates, injuries and lines, then rebuild (about a minute)"):
-            with st.spinner("Refreshing NBA — about a minute…"):
-                st.session_state.nba_flash = actions.stage_flash("nba", actions.run_stage("nba"))
+
+
+def _refresh_button(hosted: bool) -> None:
+    """Mac: ⟳ Refresh NBA now. Hosted: 🔄 Get latest (reloads what the Mac published)."""
+    if hosted:
+        if st.button("🔄 Get latest", width="stretch", key="nba_get_latest",
+                     help="Loads the newest NBA lineups your Mac has published."):
+            st.session_state.nba_get_latest_pending = True
             st.cache_resource.clear()
             st.rerun()
+    elif st.button("⟳ Refresh NBA now", width="stretch", key="nba_refresh",
+                   help="Re-fetch today's DraftKings slates, injuries and lines, then rebuild (about a minute)"):
+        with st.spinner("Refreshing NBA — about a minute…"):
+            st.session_state.nba_flash = actions.stage_flash("nba", actions.run_stage("nba"))
+        st.cache_resource.clear()
+        st.rerun()
 
 
-def _status_messages(run_status: dict, hosted: bool) -> None:
+def _failed_run(run_status: dict) -> None:
     failed = [s for s in run_status.get("steps", []) if s.get("ok") is False]
     if failed:
         st.error(f"⚠ The last NBA run failed at **{ui.step_label(failed[0].get('name', 'a step'))}**: "
                  f"{failed[0].get('message', '')}")
-    ui.refresh_status(run_status, hosted=hosted)
 
 
 def render() -> None:
@@ -402,63 +461,76 @@ def render() -> None:
     run_status = data.load_run_status(nba_dir)
     _sidebar(hosted)
 
+    # Display order: title → messages → refresh row → slate + contest type row (filled in once the slate loads).
+    st.markdown(TITLE, unsafe_allow_html=True)
+    messages = st.container()
     flash = st.session_state.pop("nba_flash", None)
     if flash:
-        (st.error if not flash[0] else st.warning if "WARNING" in flash[1] else st.success)(flash[1])
+        (messages.error if not flash[0] else messages.warning if "WARNING" in flash[1] else messages.success)(flash[1])
         if len(flash) > 2 and flash[2]:
-            st.code(flash[2])
-    st.title("NBA DFS Lineups")
+            messages.code(flash[2])
+    head = st.columns([5, 2, 4], vertical_alignment="center")
+    with head[1]:
+        _refresh_button(hosted)
+    with head[2]:
+        ui.refresh_status(run_status, hosted=hosted)
     now = data.now_et()
     published = [s for s in (slates or []) if s.get("published")]
     if not published:
+        head[0].markdown(f"Next automatic build: {ui.format_refresh(next_build(now))}")
         if slates == []:
             st.info("No NBA slate today — DraftKings has no NBA Classic contests. Check back on the next game day.")
         else:
             st.warning("No NBA lineups built yet" + (NOT_BUILT_HOSTED if hosted
-                                                     else " — click ⟳ Refresh NBA now in the sidebar."))
-        _status_messages(run_status, hosted)
-        st.caption(f"Next automatic build: {ui.format_refresh(next_build(now))}")
+                                                     else " — click ⟳ Refresh NBA now at the top."))
+        _failed_run(run_status)
         st.subheader("📒 My Results")                   # results stay viewable on off days and before a build
         _results(hosted, now)
         return
 
+    pick = st.columns([3, 3, 1])
     labels = [data.slate_label(s) for s in published]
-    choice = st.radio("Slate", labels, index=data.default_slate(published, now, data.slate_tips(nba_dir, published)),
-                      horizontal=True, key="nba_slate")
-    unbuilt = [data.slate_label(s) for s in (slates or []) if not s.get("published")]
-    if unbuilt:
-        st.caption("Not built yet: " + " · ".join(unbuilt))
+    with pick[0]:
+        choice = st.selectbox("Slate", labels,
+                              index=data.default_slate(published, now, data.slate_tips(nba_dir, published)),
+                              key="nba_slate")
+        unbuilt = [data.slate_label(s) for s in (slates or []) if not s.get("published")]
+        if unbuilt:
+            st.caption("Not built yet: " + " · ".join(unbuilt))
+    ctl = {c["label"]: k for k, c in NBA_CONTEST_TYPES.items()}
+    label = pick[1].selectbox("Classic contest type", list(ctl), index=list(ctl.values()).index("single_entry"),
+                              key="nba_contest_label")
+    key = ctl[label]
+    st.session_state.nba_contest_key = key
+    with pick[2].popover("ℹ️ Key", width="stretch"):
+        st.markdown(KEY_MARKDOWN)
+
     slate = published[labels.index(choice)]
     dg = int(slate["draft_group_id"])
     st.session_state.nba_dg = dg
     sd = _load(str(nba_dir), dg, data.slate_stamp(nba_dir, dg))
-    _games_list(sd.meta, now)
-    stale = data.stale_warning(sd.meta, now)
-    if stale:
-        st.warning(f"{stale} {STALE_HINT_HOSTED if hosted else STALE_HINT_LOCAL}")
 
     built = sd.meta.get("built_at_utc")
     refreshed = ui.to_eastern(built)
     if st.session_state.pop("nba_get_latest_pending", False):
-        st.success("Up to date — NBA lineups last refreshed "
-                   + (ui.format_refresh(refreshed) if refreshed else "(time unknown)"))
+        messages.success("Up to date — NBA lineups last refreshed "
+                         + (ui.format_refresh(refreshed) if refreshed else "(time unknown)"))
     text, color = ui.updated_text(app_data.minutes_since(built))
     when = f"**Last refreshed: {ui.format_refresh(refreshed)}**" if refreshed else "**Last refreshed: unknown**"
-    st.markdown(f"{when} · :{color}[{text.removeprefix('Updated ')}] · next automatic build: "
-                f"{ui.format_refresh(next_build(now))}")
+    head[0].markdown(f"{when} · :{color}[{text.removeprefix('Updated ')}] · next automatic build: "
+                     f"{ui.format_refresh(next_build(now))}")
+
+    _games_list(sd.meta, now)
+    stale = data.stale_warning(sd.meta, now)
+    if stale:
+        st.warning(f"{stale} {STALE_HINT_HOSTED if hosted else STALE_HINT_LOCAL}")
     start = ui.to_eastern(slate.get("start"))
     if start is not None and start.date() < now.date():
         st.warning(f"These are {start:%a %b} {start.day}'s slates — today's haven't been built yet.")
     if hosted:
         st.info("📱 This is the hosted copy — view lineups, build variations and download CSVs. Refreshing happens "
                 "on your Mac and publishes here automatically.")
-    _status_messages(run_status, hosted)
-
-    ctl = {c["label"]: k for k, c in NBA_CONTEST_TYPES.items()}
-    label = st.selectbox("Classic contest type", list(ctl), index=list(ctl.values()).index("single_entry"),
-                         key="nba_contest_label")
-    key = ctl[label]
-    st.session_state.nba_contest_key = key
+    _failed_run(run_status)
 
     if st.session_state.get("nba_my_dg") != dg:          # a new slate (or a new day): start My Lineup over
         st.session_state.nba_my_ids = _rec(sd, key).dk_id.astype(int).tolist()
@@ -473,8 +545,6 @@ def render() -> None:
         st.caption(f"{slate.get('name', '')}: {_n_games(sd.meta)} games · {sd.meta.get('n_sims', 0):,} sims · "
                    f"name match {sd.meta.get('stats_match_rate', 0):.0%} · "
                    f"Odds API left: {sd.meta.get('odds_remaining', '?')}")
-        with st.popover("ℹ️ Key", width="stretch"):
-            st.markdown(KEY_MARKDOWN)
 
     tabs = st.tabs(["⭐ Recommended", "🛠 My Lineup", "🔁 Tweak & Rebuild", "📒 My Results"])
     with tabs[0]:
@@ -505,7 +575,7 @@ def _results(hosted: bool, now) -> None:
                                results_profile(r.contests, hist / "entries.parquet", now))
 
 
-STALE_HINT_LOCAL = "Click ⟳ Refresh NBA now in the sidebar."
+STALE_HINT_LOCAL = "Click ⟳ Refresh NBA now at the top."
 STALE_HINT_HOSTED = "Tap 🔄 Get latest — the Mac rebuilds at 2:00 and 6:30 PM."
 
 
@@ -614,17 +684,8 @@ def _recommended(sd: data.SlateData, key: str, now=None) -> None:
         if int(s.out_id) not in ids or int(s.in_id) not in by.index or {int(s.out_id), int(s.in_id)} & started:
             continue                                              # after a tip: no swaps touching started games
         o, n = by.loc[int(s.out_id)], by.loc[int(s.in_id)]
-        diff = int(n.salary) - int(o.salary)
-        shown = round(float(s.delta) * 100, 1)
-        arrow = "▲" if shown > 0 else "▼" if shown < 0 else "＝"
         c = st.columns([7, 1], vertical_alignment="center")
-        oc = ui.injury_chip(o.get("inj_tag", ""), o.get("lean", ""))
-        nc = ui.injury_chip(n.get("inj_tag", ""), n.get("lean", ""))
-        c[0].markdown(f"Swap **{ui.safe(o['name'])}**{' ' + oc if oc else ''} → **{ui.safe(n['name'])}**"
-                      f"{' ' + nc if nc else ''} "
-                      f"({n.positions}, {n.team}, {ui.TIER_ICON[n.tier]} "
-                      f"{n.own_pct:.1f}%) · {'+' if diff >= 0 else '−'}\\${abs(diff):,} · "
-                      f"{arrow} {delta_text(s.delta)}", unsafe_allow_html=True)
+        c[0].markdown(swap_text(o, n, s.delta), unsafe_allow_html=True)
         if c[1].button("Apply", key=f"nba_apply_{key}_{i}"):
             new = list(ids)
             slot = new.index(int(s.out_id))

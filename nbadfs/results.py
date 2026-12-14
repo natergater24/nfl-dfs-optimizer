@@ -102,11 +102,11 @@ def pick_slate(standings: pd.DataFrame, candidates) -> tuple[str, int, float] | 
 
 
 def player_day_rows(pool: pd.DataFrame, slate_date: str) -> pd.DataFrame:
-    """The slate's projected players in the NFL player-history schema (position = DK positions, no matchup)."""
+    """The slate's projected players in the NFL player-history schema (position = DK positions; matchup label/color when the pool has them)."""
     p = pool[_ph.projected(pool)].copy()
     p["position"] = p["positions"]
-    p["mu_label"] = ""
-    p["mu_color"] = ""
+    for c in ("mu_label", "mu_color"):     # pools built before matchup ratings have neither column
+        p[c] = p[c].fillna("").astype(str) if c in p.columns else ""
     p["slate_date"] = str(slate_date)
     p["actual_pts"] = np.nan
     p["actual_own"] = np.nan

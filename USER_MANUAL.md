@@ -96,6 +96,9 @@ the previous September.
 
 ## 🏀 NBA
 Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA page works like the NFL one.
+- **Top of the page (both sports):** the title, then one row with **Last refreshed**, the refresh button
+  (**⟳ Refresh** on the Mac, **🔄 Get latest** on your phone) and the **✅ Everything refreshed** checklist, then one
+  row with the **Slate** and **Classic contest type** dropdowns and the **ℹ️ Key**.
 - **Automatic builds:** every NBA day at **2:00 PM** and **6:30 PM ET** your Mac pulls DraftKings salaries,
   injuries and Vegas lines, builds the lineups, and publishes them to your phone. On days with no NBA slate
   nothing runs. Keep the Mac plugged in, or at least with the lid open, at those times. These times follow the Mac's clock,
@@ -110,6 +113,11 @@ Use the 🏈 / 🏀 pages in the left-hand menu to switch sports. The 🏀 NBA p
   with the tip time. For the latest news click **⟳ Refresh NBA now** on the Mac, or **🔄 Get latest** on your phone.
   After the 6:30 PM build the warning comes back each time a later game tips. If no news has changed, you can
   ignore it.
+- **Matchup column:** "vs BOS · Good · 8th-easiest for G" — DraftKings points that opponent allowed to the
+  player's position group (guards, forwards or centers) over its last 10 games, ranked 1–30 (1st = gives up the
+  most = easiest). Green is a good matchup, red a tough one. A player listed at two positions (PF/C) is rated at the
+  first one. It updates with each build and is for information only: projections don't use it. If the stats
+  download fails you just see "vs BOS" with no color.
 - **⭐ Recommended:** the best lineup for the slate, with swap suggestions. ▲ means the swap scores better,
   ▼ means it scores worse. Click **Download** to get the CSV for DraftKings.
 - **🛠 My Lineup:** build your own. Slots are PG, SG, SF, PF, C, **G** (a PG or SG), **F** (an SF or PF) and

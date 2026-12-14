@@ -140,3 +140,14 @@ def test_player_day_rows_schema():
     assert (out["position"] == pool["positions"].iloc[1:].to_numpy()).all()
     assert (out["mu_label"] == "").all() and (out["slate_date"] == "2026-12-08").all()
     assert out["actual_pts"].isna().all()
+
+
+def test_player_day_rows_copy_matchup():
+    from nbadfs.results import player_day_rows
+    pool = slate_pool(n_games=1)
+    pool["own_pct"] = 5.0
+    pool["mu_label"] = ["Good"] + [""] * (len(pool) - 1)
+    pool["mu_color"] = ["#123456"] + [""] * (len(pool) - 1)
+    out = player_day_rows(pool, "2026-12-08")
+    assert out.loc[0, "mu_label"] == "Good" and out.loc[0, "mu_color"] == "#123456"
+    assert (out["mu_label"].iloc[1:] == "").all()

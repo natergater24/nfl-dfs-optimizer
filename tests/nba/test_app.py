@@ -103,23 +103,23 @@ def test_page_renders_hosted_and_local(monkeypatch, nba_pub):
     pub, _ = nba_pub
     hosted = _app(monkeypatch, pub, "1")
     assert not hosted.exception
-    assert [t.value for t in hosted.title] == ["NBA DFS Lineups"]
+    assert "NBA DFS Lineups" in hosted.main.markdown[0].value
     assert len(hosted.dataframe) >= 1
-    labels = [b.label for b in hosted.sidebar.button]
+    labels = [b.label for b in hosted.main.button]
     assert any("Get latest" in b for b in labels) and not any("Refresh NBA now" in b for b in labels)
     assert any(RESULTS_EMPTY in i.value for i in hosted.info)
     local = _app(monkeypatch, pub, "0")
     assert not local.exception
-    labels = [b.label for b in local.sidebar.button]
+    labels = [b.label for b in local.main.button]
     assert any("Refresh NBA now" in b for b in labels) and not any("Get latest" in b for b in labels)
-    radio = local.radio(key="nba_slate")
+    radio = local.selectbox(key="nba_slate")
     assert list(radio.options) == ["Main · 7:00 PM ET · 4 games", "Night · 9:30 PM ET · 3 games"]
 
 
 def test_page_switches_slate_and_contest(monkeypatch, nba_pub):
     pub, _ = nba_pub
     at = _app(monkeypatch, pub, "1")
-    at.radio(key="nba_slate").set_value("Night · 9:30 PM ET · 3 games").run()
+    at.selectbox(key="nba_slate").set_value("Night · 9:30 PM ET · 3 games").run()
     from nbadfs.config import NBA_CONTEST_TYPES
     at.selectbox(key="nba_contest_label").set_value(NBA_CONTEST_TYPES["large_tournament"]["label"]).run()
     assert not at.exception and len(at.dataframe) >= 1
@@ -140,7 +140,7 @@ def test_page_not_built_message(monkeypatch, tmp_path):
     assert any("No NBA lineups built yet" in m and "2:00 PM and 6:30 PM ET" in m for m in msgs)
     local = _app(monkeypatch, tmp_path, "0")
     assert any("No NBA lineups built yet" in w.value for w in local.warning)
-    assert any("Refresh NBA now" in b.label for b in local.sidebar.button)
+    assert any("Refresh NBA now" in b.label for b in local.main.button)
 
 
 def test_tweak_rebuild_excludes_player(monkeypatch, nba_pub):
@@ -538,7 +538,7 @@ def test_page_shows_games_and_warning(monkeypatch, nba_pub, tmp_path):
     monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 19, 30))
     at = _app(monkeypatch, pub, "1")
     assert not at.exception
-    assert at.radio(key="nba_slate").value == "Night · 9:30 PM ET · 3 games"    # Main tipped at 7:00
+    assert at.selectbox(key="nba_slate").value == "Night · 9:30 PM ET · 3 games"    # Main tipped at 7:00
     md = " ".join(m.value for m in at.markdown)
     assert "Games" in md and "7:00 PM · ATL @ CHA" in md and "8:00 PM · DET @ MIA" in md
     assert "opacity:0.4" in md and "started" in md
@@ -548,7 +548,7 @@ def test_page_shows_games_and_warning(monkeypatch, nba_pub, tmp_path):
     assert any("Refresh NBA now" in w.value for w in local.warning if "Built before" in w.value)
     monkeypatch.setattr(data, "now_et", lambda: dt.datetime(2026, 10, 23, 18, 45))
     early = _app(monkeypatch, pub, "1")
-    assert early.radio(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
+    assert early.selectbox(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
     assert not any("Built before" in w.value for w in early.warning)
     assert "opacity:0.4" not in " ".join(m.value for m in early.markdown)
 
@@ -656,7 +656,7 @@ def test_repick_session_cleared_on_slate_change(monkeypatch, nba_late):
     dg = at.session_state["nba_dg"]
     at.button(key="nba_repick_btn_single_entry").click().run()
     assert f"nba_repick_{dg}_single_entry" in at.session_state
-    at.radio(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
+    at.selectbox(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
     assert not at.exception and at.session_state["nba_dg"] != dg
     assert f"nba_repick_{dg}_single_entry" not in at.session_state
 
@@ -839,7 +839,7 @@ def test_my_sent_marker_set_and_reset(monkeypatch, nba_late):
     assert at.session_state["nba_my_sent"] is False
     at.button(key="nba_builder_load").click().run()
     assert at.session_state["nba_my_sent"] is True
-    at.radio(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
+    at.selectbox(key="nba_slate").set_value("Main · 7:00 PM ET · 4 games").run()
     assert at.session_state["nba_my_sent"] is False                       # a new slate starts My Lineup over
 
 
@@ -1196,7 +1196,7 @@ def test_slate_picker_shown_with_one_slate(monkeypatch, nba_pub, tmp_path):
     (one / "nba" / "slates.json").write_text(json.dumps(SLATES[:1]))
     at = _app(monkeypatch, one, "0")
     assert not at.exception
-    assert list(at.radio(key="nba_slate").options) == ["Main · 7:00 PM ET · 4 games"]
+    assert list(at.selectbox(key="nba_slate").options) == ["Main · 7:00 PM ET · 4 games"]
 
 
 def test_unbuilt_slates_caption(monkeypatch, nba_pub):
@@ -1239,3 +1239,194 @@ def test_nba_download_records_my_lineup_and_repick(monkeypatch, nba_late, tmp_pa
     seen.clear()
     hosted = _app(monkeypatch, nba_late, "1")
     assert not hosted.exception and all(a == {} for _, _, a in seen)      # hosted: nothing to record
+
+
+# ── header layout: centered title → refresh row → slate + contest type row ──────────────────────────────
+
+CENTER_NBA = "<h1 style='text-align:center'>NBA DFS Lineups</h1>"
+
+
+def _walk(node):
+    """Every element and block under `node`, in display order (depth first)."""
+    out = []
+    for child in getattr(node, "children", {}).values():
+        out.append(child)
+        out.extend(_walk(child))
+    return out
+
+
+def _find(seq, pred):
+    return next(i for i, n in enumerate(seq) if pred(n))
+
+
+def _is_key(key):
+    return lambda n: getattr(n, "key", None) == key
+
+
+def _has(text, kind=None):
+    return lambda n: (kind is None or getattr(n, "type", "") == kind) and \
+        text in str(getattr(n, "value", "") if not hasattr(n, "children") else getattr(n, "label", "") or "")
+
+
+def _with_steps(src, dst):
+    import shutil
+    shutil.copytree(src, dst)
+    (dst / "nba" / "run_status.json").write_text(json.dumps({"stage": "nba", "ok": True, "steps": [
+        {"name": "nba_build", "ok": True, "message": "built 2 slates"}]}))
+    return dst
+
+
+def test_nba_header_order(monkeypatch, nba_pub, tmp_path):
+    pub, _ = nba_pub
+    at = _app(monkeypatch, _with_steps(pub, tmp_path / "p"), "0")
+    assert not at.exception
+    assert CENTER_NBA in at.main.markdown[0].value
+    assert at.selectbox(key="nba_slate").value == "Main · 7:00 PM ET · 4 games"
+    assert at.selectbox(key="nba_contest_label")
+    assert not [r for r in at.radio if r.key == "nba_slate"]
+    assert not any(b.key == "nba_refresh" for b in at.sidebar.button)
+    assert "Refresh NBA now" in at.main.button(key="nba_refresh").label
+    seq = _walk(at.main)
+    order = [_find(seq, _has(CENTER_NBA, "markdown")), _find(seq, _has("Last refreshed:", "markdown")),
+             _find(seq, _is_key("nba_refresh")), _find(seq, _has("Everything refreshed", "expander")),
+             _find(seq, _is_key("nba_slate")), _find(seq, _is_key("nba_contest_label")),
+             _find(seq, lambda n: getattr(n, "type", "") == "popover"), _find(seq, _has("<b>Games</b>", "markdown")),
+             _find(seq, lambda n: getattr(n, "type", "") == "tab_container")]
+    assert order == sorted(order)
+    assert not [p for p in _walk(at.sidebar) if getattr(p, "type", "") == "popover"]
+    sidebar_md = " ".join(m.value for m in at.sidebar.markdown)
+    assert "### 🏀 NBA DFS" in sidebar_md
+    assert any("sims" in c.value for c in at.sidebar.caption)      # slate stats stay in the sidebar
+
+
+def test_nba_header_hosted_get_latest(monkeypatch, nba_pub, tmp_path):
+    pub, _ = nba_pub
+    at = _app(monkeypatch, _with_steps(pub, tmp_path / "p"), "1")
+    assert not at.exception
+    assert not any(b.key == "nba_get_latest" for b in at.sidebar.button)
+    assert not any(b.key == "nba_refresh" for b in at.button)
+    seq = _walk(at.main)
+    order = [_find(seq, _has("Last refreshed:", "markdown")), _find(seq, _is_key("nba_get_latest")),
+             _find(seq, _has("Everything refreshed", "expander")), _find(seq, _is_key("nba_slate"))]
+    assert order == sorted(order)
+    assert any("Hosted copy" in c.value for c in at.sidebar.caption)
+    at.button(key="nba_get_latest").click().run()
+    assert not at.exception
+    seq = _walk(at.main)
+    up = _find(seq, _has("Up to date"))
+    assert _find(seq, _has(CENTER_NBA, "markdown")) < up < _find(seq, _has("Last refreshed:", "markdown"))
+
+
+def test_nba_header_without_slate(monkeypatch, tmp_path):
+    (tmp_path / "nba").mkdir()
+    (tmp_path / "nba" / "slates.json").write_text("[]")
+    (tmp_path / "nba" / "run_status.json").write_text(json.dumps({"stage": "nba", "ok": True, "steps": [
+        {"name": "nba_salaries", "ok": True, "message": "no NBA slate today"}]}))
+    at = _app(monkeypatch, tmp_path, "0")
+    assert not at.exception
+    assert CENTER_NBA in at.main.markdown[0].value
+    seq = _walk(at.main)
+    order = [_find(seq, _has(CENTER_NBA, "markdown")), _find(seq, _has("Next automatic build:")),
+             _find(seq, _is_key("nba_refresh")), _find(seq, _has("Everything refreshed", "expander")),
+             _find(seq, _has("No NBA slate today")), _find(seq, _has("📒 My Results"))]
+    assert order == sorted(order)
+    hosted = _app(monkeypatch, tmp_path, "1")
+    assert not hosted.exception
+    assert any(b.key == "nba_get_latest" for b in hosted.main.button)
+
+
+# ── matchup column (defense vs position) ───────────────────────────────────────────────────────────────
+
+GOOD = "#2e7d32"
+
+
+def _mu_frame(rated=True):
+    """Two players from the nba_pub-shaped pool: the first rated "Good · 8th-easiest for G", the second unrated."""
+    df = pd.DataFrame({"slot": ["PG", "C"], "dk_id": [1, 2], "name": ["Ann Guard", "Cal Center"],
+                       "positions": ["PG/SG", "C"], "team": ["BOS", "BOS"], "opp": ["NYK", "NYK"],
+                       "salary": [8000, 6000], "median": [40.0, 30.0], "floor": [30.0, 20.0], "ceiling": [55.0, 45.0],
+                       "own_pct": [20.0, 8.0], "tier": ["Popular", "Moderate"], "status": ["", ""],
+                       "value": [5.0, 5.0], "playable": [True, True]})
+    if rated:
+        df = df.assign(mu_group=["G", "C"], mu_rank=[8.0, np.nan], mu_ratio=[1.05, np.nan], mu_label=["Good", ""],
+                       mu_color=[GOOD, ""], mu_text=["Good · 8th-easiest for G", ""])
+    return df
+
+
+def _cell_css(styler, col):
+    styles = styler._compute().ctx
+    j = list(styler.data.columns).index(col)
+    return ["; ".join(f"{k}: {v}" for k, v in styles.get((i, j), [])) for i in range(len(styler.data))]
+
+
+def test_lineup_table_matchup_column():
+    from nbadfs_app import views
+    st_ = views.lineup_table(_mu_frame())
+    cols = list(st_.data.columns)
+    assert cols[cols.index("Team") + 1] == "Matchup"
+    assert list(st_.data["Matchup"]) == ["vs NYK · Good · 8th-easiest for G", "vs NYK"]
+    css = _cell_css(st_, "Matchup")
+    assert f"background-color: {GOOD}" in css[0] and "color: white" in css[0]
+    assert css[1] == ""                                                  # unrated: no background, no white text
+
+
+def test_pool_table_matchup_replaces_opp():
+    from nbadfs_app import views
+    st_ = views.pool_table(_mu_frame())
+    cols = list(st_.data.columns)
+    assert "Opp" not in cols and cols[cols.index("Team") + 1] == "Matchup"
+    assert list(st_.data["Matchup"]) == ["vs NYK · Good · 8th-easiest for G", "vs NYK"]
+    css = _cell_css(st_, "Matchup")
+    assert f"background-color: {GOOD}" in css[0] and css[1] == ""
+
+
+def test_old_pool_without_matchup_columns():
+    from nbadfs_app import views
+    old = _mu_frame(rated=False)
+    for st_ in (views.lineup_table(old), views.pool_table(old)):
+        assert list(st_.data["Matchup"]) == ["vs NYK", "vs NYK"]
+        assert _cell_css(st_, "Matchup") == ["", ""]
+        st_.to_html()                                                    # renders without error
+    assert views.matchup_tag(old.iloc[0]) == "vs NYK"
+
+
+def test_swap_line_matchup_tag(monkeypatch, nba_pub):
+    from nbadfs_app import views
+    df = _mu_frame()
+    tag = views.matchup_tag(df.iloc[0])
+    assert f"background:{GOOD}" in tag and "color:#fff" in tag and "vs NYK · Good · 8th-easiest for G</span>" in tag
+    assert views.matchup_tag(df.iloc[1]) == "vs NYK"                      # unrated: plain text, no colored chip
+    line = views.swap_text(df.iloc[1], df.iloc[0], 0.012)
+    assert line.startswith("Swap **Cal Center** → **Ann Guard** (PG/SG, BOS, ")
+    assert f"%) {tag} · +\\$2,000 · ▲ +1.2 pts" in line
+    at = _app(monkeypatch, nba_pub[0], "1")                              # old pool (no ratings): plain "vs OPP"
+    assert not at.exception
+    lines = _swap_lines(at)
+    assert lines and all("%) vs " in s and ">vs " not in s for s in lines)
+
+
+def test_builder_records_use_defense_matchup(nba_pub):
+    from nbadfs_app import data, views
+    pub, _ = nba_pub
+    sd = data.load_slate(pub / "nba", 901)
+    pool = sd.pool.copy()
+    pool["mu_label"], pool["mu_color"], pool["mu_text"] = "", "", ""
+    first = int(pool.loc[pool["playable"].astype(bool), "dk_id"].iloc[0])
+    i = pool.index[pool["dk_id"] == first][0]
+    pool.loc[i, ["mu_label", "mu_color", "mu_text"]] = ["Good", "#2e7d32", "Good · 8th-easiest for G"]
+    recs = {r["dk_id"]: r for r in views.builder_records(pool, {"median": 1.0})}
+    assert (recs[first]["mu_label"], recs[first]["mu_color"]) == ("Good", "#2e7d32")
+    other = next(r for d, r in recs.items() if d != first)
+    assert other["mu_label"].endswith("implied")          # unrated players keep the implied-total chip
+
+
+def test_recommended_lineups_carry_matchup(nba_pub):
+    import pandas as pd
+    from nbadfs_app import data
+    pub, _ = nba_pub
+    f = pub / "nba" / "901" / "pool.parquet"
+    pool = pd.read_parquet(f)
+    pool["mu_label"], pool["mu_color"], pool["mu_text"] = "Good", "#2e7d32", "Good · 8th-easiest for G"
+    pool.to_parquet(f)
+    sd = data.load_slate(pub / "nba", 901)
+    assert (sd.lineups["mu_text"] == "Good · 8th-easiest for G").all()

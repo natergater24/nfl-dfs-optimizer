@@ -16,6 +16,7 @@ from nfldfs.status import atomic_save_npy, atomic_write_parquet, atomic_write_te
 
 from .config import FIELD_SIZE, N_SIMS, SEED
 from .dk import parse_salaries
+from .matchups import add_matchups
 from .lineups import N_CANDIDATES, build_all, rank0_backups
 from .ownership import add_ownership, sample_field
 from .project import project
@@ -68,10 +69,12 @@ def _games_meta(pool: pd.DataFrame, lines: pd.DataFrame) -> list[dict]:
 
 def build_slate(salaries_text: str, lines: pd.DataFrame, rates_last: pd.DataFrame, rates_cur: pd.DataFrame, *,
                 n_sims: int = N_SIMS, seed: int = SEED, field_size: int = FIELD_SIZE,
-                n_candidates: int = N_CANDIDATES, injury_info: pd.DataFrame | None = None) -> dict:
+                n_candidates: int = N_CANDIDATES, injury_info: pd.DataFrame | None = None,
+                dvp: pd.DataFrame | None = None) -> dict:
     """Returns pool (row order == the order `simulate` saw), sims (not published), lineups, swaps,
     injury_backups, field, meta. Pure: injury news (lean etc.) comes in through `injury_info`; without it
-    the DraftKings tags alone still decide who is suggested and who sits in some sims."""
+    the DraftKings tags alone still decide who is suggested and who sits in some sims. `dvp` (defense vs
+    position, nbadfs.matchups) adds display-only mu_* columns; None leaves the pool without ratings."""
     base = with_injuries(parse_salaries(salaries_text), injury_info)
     matched, match_rate = match_rates(base, rates_last, rates_cur)
     proj = project(base, lines, matched).reset_index(drop=True)
@@ -86,6 +89,7 @@ def build_slate(salaries_text: str, lines: pd.DataFrame, rates_last: pd.DataFram
     except Exception:  # noqa: BLE001
         log.exception("injury backups failed; the app will compute them on the device")
         backups = pd.DataFrame(columns=["contest_key", *BACKUP_COLUMNS])
+    pool = add_matchups(pool, dvp)                          # display-only: after the sims, lineups and backups
     meta = {"n_sims": int(n_sims), "seed": int(seed), "stats_match_rate": float(match_rate),
             "sims_fingerprint": sims_fingerprint(sims),
             "built_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),

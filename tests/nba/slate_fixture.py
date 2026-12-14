@@ -42,3 +42,31 @@ def ready_pool(pool: pd.DataFrame, n_sims: int = 2000, seed: int = 1):
     from nbadfs.simulate import simulate, summarize
     sims = simulate(pool, n_sims, seed)
     return add_ownership(summarize(sims, pool)), sims
+
+
+def box_scores(teams=None, n_games: int = 12, seed: int = 0) -> pd.DataFrame:
+    """Synthetic ESPN player box (sportsdataverse shape): every team (ESPN codes) plays n_games, each side
+    two G, two F and one C, plus one DNP row per side."""
+    from nbadfs.matchups import ESPN_TO_DK
+    from nbadfs.vegas import TEAM_ABBR
+    dk_to_espn = {v: k for k, v in ESPN_TO_DK.items()}
+    teams = list(teams or [dk_to_espn.get(t, t) for t in sorted(TEAM_ABBR.values())])
+    rng = np.random.default_rng(seed)
+    rows, gid = [], 1
+    for g in range(n_games):
+        order = list(rng.permutation(teams))
+        for a, b in zip(order[::2], order[1::2]):
+            day = pd.Timestamp("2026-10-21") + pd.Timedelta(days=2 * g)
+            for team, opp in ((a, b), (b, a)):
+                for j, pos in enumerate(["G", "G", "F", "F", "C", "G"]):
+                    dnp = j == 5
+                    rows.append(dict(game_id=gid, game_date=day, athlete_id=hash((team, j)) % 10**6,
+                                     athlete_display_name=f"{team} {j}", athlete_position_abbreviation=pos,
+                                     team_abbreviation=team, opponent_team_abbreviation=opp,
+                                     minutes=0.0 if dnp else 30.0, points=0 if dnp else int(rng.integers(5, 30)),
+                                     three_point_field_goals_made=int(rng.integers(0, 4)) * (not dnp),
+                                     rebounds=int(rng.integers(0, 10)) * (not dnp),
+                                     assists=int(rng.integers(0, 8)) * (not dnp), steals=1 * (not dnp),
+                                     blocks=0, turnovers=2 * (not dnp), did_not_play=dnp))
+            gid += 1
+    return pd.DataFrame(rows)
