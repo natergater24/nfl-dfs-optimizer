@@ -32,5 +32,6 @@
       "ok": true,
       "message": "1 of 3 NBA slate(s) built; WARNING: Early not built (ValueError); WARNING: Main not built (ValueError); WARNING: injury news unavailable (ValueError)"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }

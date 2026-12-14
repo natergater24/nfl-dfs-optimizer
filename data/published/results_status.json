@@ -1,16 +1,15 @@
 {
   "stage": "results",
-  "started": "2026-11-23T09:42:26",
-  "finished": "2026-11-23T09:42:26",
+  "started": "2026-12-14T09:17:02",
+  "finished": "2026-12-14T09:17:02",
   "ok": true,
   "steps": [
     {
       "name": "results",
-      "started": "2026-11-23T09:42:26",
-      "finished": "2026-11-23T09:42:26",
+      "started": "2026-12-14T09:17:02",
+      "finished": "2026-12-14T09:17:02",
       "ok": true,
-      "message": "entry history: 19 entries updated, 0 new"
+      "message": "entry history: NFL 19 updated, 16 new; NBA 0 updated, 3 new"
     }
-  ],
-  "publish": "published to GitHub"
+  ]
 }
