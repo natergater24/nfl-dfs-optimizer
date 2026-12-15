@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 1.0,
+  "sims_fingerprint": "d2f932b8577399930bd9a6ed0b2da0e9fcc24b3a658561901343f9bef4ab768c",
+  "built_at_utc": "2026-12-15T19:00:30+00:00",
+  "games": [
+    {
+      "game": "SAS@CLE",
+      "away": "SAS",
+      "home": "CLE",
+      "tip": "2026-12-15T20:00:00",
+      "total": 224.0,
+      "home_spread": 5.5
+    },
+    {
+      "game": "DEN@POR",
+      "away": "DEN",
+      "home": "POR",
+      "tip": "2026-12-15T23:00:00",
+      "total": 234.5,
+      "home_spread": 2.0
+    }
+  ],
+  "draft_group_id": 158260,
+  "name": "Main",
+  "start": "2026-12-15T20:00:00",
+  "n_games": 2,
+  "odds_remaining": "440",
+  "slate_date": "2026-12-15"
+}

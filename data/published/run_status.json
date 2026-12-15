@@ -18,5 +18,6 @@
       "ok": true,
       "message": "22690 player-weeks through 2026 week 14; model fit on 2048 team-games; actual points filled for 2332 player-slates"
     }
-  ]
+  ],
+  "publish": "WARNING: push to GitHub failed \u2014 fatal: failed to get: -60008\nfatal: failed to get: -60008\nfatal: could not read Username for 'https://github.com': Device not configured (the local app still works)"
 }
