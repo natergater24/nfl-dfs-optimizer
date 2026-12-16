@@ -2,15 +2,15 @@
   "n_sims": 10000,
   "seed": 20261023,
   "stats_match_rate": 1.0,
-  "sims_fingerprint": "01f8932a678eaa254be25856be46d8b3f84a9412a748e367c5a69a47097703f0",
-  "built_at_utc": "2026-12-16T19:01:30+00:00",
+  "sims_fingerprint": "d2f84b7940a5546b2ee83821bb56047dd9c7501d6f6fbcec7bed9200eb697896",
+  "built_at_utc": "2026-12-16T23:34:26+00:00",
   "games": [
     {
       "game": "MIA@MEM",
       "away": "MIA",
       "home": "MEM",
       "tip": "2026-12-16T20:00:00",
-      "total": 226.5,
+      "total": 227.5,
       "home_spread": 1.5
     },
     {
@@ -18,7 +18,7 @@
       "away": "NYK",
       "home": "NOP",
       "tip": "2026-12-16T20:00:00",
-      "total": 224.0,
+      "total": 225.0,
       "home_spread": 6.5
     },
     {
@@ -27,21 +27,21 @@
       "home": "OKC",
       "tip": "2026-12-16T20:00:00",
       "total": 224.5,
-      "home_spread": -14.0
+      "home_spread": -15.0
     },
     {
       "game": "UTA@CHI",
       "away": "UTA",
       "home": "CHI",
       "tip": "2026-12-16T20:00:00",
-      "total": 236.5,
-      "home_spread": 0.0
+      "total": 237.0,
+      "home_spread": -0.5
     }
   ],
   "draft_group_id": 158380,
   "name": "Turbo",
   "start": "2026-12-16T20:00:00",
   "n_games": 4,
-  "odds_remaining": "436",
+  "odds_remaining": "434",
   "slate_date": "2026-12-16"
 }
