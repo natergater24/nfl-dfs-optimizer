@@ -1,0 +1,111 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9833333333333333,
+  "sims_fingerprint": "cc0d78f51f12d857c0450f92302f314ffc27a4b7c88ff495d6871340d86af9ec",
+  "built_at_utc": "2026-12-16T19:01:10+00:00",
+  "games": [
+    {
+      "game": "CLE@ORL",
+      "away": "CLE",
+      "home": "ORL",
+      "tip": "2026-12-16T19:00:00",
+      "total": 219.5,
+      "home_spread": -2.5
+    },
+    {
+      "game": "GSW@IND",
+      "away": "GSW",
+      "home": "IND",
+      "tip": "2026-12-16T19:00:00",
+      "total": 228.5,
+      "home_spread": -4.5
+    },
+    {
+      "game": "LAC@CHA",
+      "away": "LAC",
+      "home": "CHA",
+      "tip": "2026-12-16T19:00:00",
+      "total": 211.5,
+      "home_spread": -3.5
+    },
+    {
+      "game": "PHX@DET",
+      "away": "PHX",
+      "home": "DET",
+      "tip": "2026-12-16T19:00:00",
+      "total": 215.0,
+      "home_spread": -5.0
+    },
+    {
+      "game": "WAS@BOS",
+      "away": "WAS",
+      "home": "BOS",
+      "tip": "2026-12-16T19:00:00",
+      "total": 217.5,
+      "home_spread": -11.5
+    },
+    {
+      "game": "DAL@BKN",
+      "away": "DAL",
+      "home": "BKN",
+      "tip": "2026-12-16T19:30:00",
+      "total": 225.5,
+      "home_spread": 4.5
+    },
+    {
+      "game": "SAS@TOR",
+      "away": "SAS",
+      "home": "TOR",
+      "tip": "2026-12-16T19:30:00",
+      "total": 217.5,
+      "home_spread": -3.5
+    },
+    {
+      "game": "MIA@MEM",
+      "away": "MIA",
+      "home": "MEM",
+      "tip": "2026-12-16T20:00:00",
+      "total": 226.5,
+      "home_spread": 1.5
+    },
+    {
+      "game": "NYK@NOP",
+      "away": "NYK",
+      "home": "NOP",
+      "tip": "2026-12-16T20:00:00",
+      "total": 224.0,
+      "home_spread": 6.5
+    },
+    {
+      "game": "SAC@OKC",
+      "away": "SAC",
+      "home": "OKC",
+      "tip": "2026-12-16T20:00:00",
+      "total": 224.5,
+      "home_spread": -14.0
+    },
+    {
+      "game": "UTA@CHI",
+      "away": "UTA",
+      "home": "CHI",
+      "tip": "2026-12-16T20:00:00",
+      "total": 236.5,
+      "home_spread": 0.0
+    },
+    {
+      "game": "MIL@HOU",
+      "away": "MIL",
+      "home": "HOU",
+      "tip": "2026-12-16T20:30:00",
+      "total": 228.5,
+      "home_spread": -15.0
+    }
+  ],
+  "draft_group_id": 158376,
+  "name": "Main",
+  "start": "2026-12-16T19:00:00",
+  "n_games": 12,
+  "odds_remaining": "436",
+  "slate_date": "2026-12-16"
+}
