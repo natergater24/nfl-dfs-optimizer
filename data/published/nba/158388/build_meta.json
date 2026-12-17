@@ -1,9 +1,9 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.9885057471264368,
-  "sims_fingerprint": "6813ef455928ee1b727cfc80cf6f94f60eff22cd04cbb8546a8876beee9072c9",
-  "built_at_utc": "2026-12-17T19:11:09+00:00",
+  "stats_match_rate": 0.9871794871794872,
+  "sims_fingerprint": "d6601a9d39db61b6f43034b7833090bb39beea2735f6131f99e2eaa0ec5c4597",
+  "built_at_utc": "2026-12-17T23:42:39+00:00",
   "games": [
     {
       "game": "DAL@PHI",
@@ -11,15 +11,15 @@
       "home": "PHI",
       "tip": "2026-12-17T19:00:00",
       "total": 224.5,
-      "home_spread": -9.0
+      "home_spread": -8.0
     },
     {
       "game": "POR@IND",
       "away": "POR",
       "home": "IND",
       "tip": "2026-12-17T19:00:00",
-      "total": 227.5,
-      "home_spread": 2.0
+      "total": 226.5,
+      "home_spread": 1.5
     },
     {
       "game": "ATL@DEN",
@@ -34,6 +34,6 @@
   "name": "Main",
   "start": "2026-12-17T19:00:00",
   "n_games": 3,
-  "odds_remaining": "430",
+  "odds_remaining": "428",
   "slate_date": "2026-12-17"
 }
