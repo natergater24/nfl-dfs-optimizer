@@ -39,5 +39,6 @@
       "ok": true,
       "message": "2 of 2 other slate(s) built: Thu-Mon, Sat"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }
