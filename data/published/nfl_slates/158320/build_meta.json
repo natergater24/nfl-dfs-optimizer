@@ -1,0 +1,28 @@
+{
+  "draft_group_id": 158320,
+  "contest_type_id": 21,
+  "start": "2026-12-19T17:00:00",
+  "game_count": 2,
+  "name": "Sat",
+  "source": "draftkings",
+  "players": 104,
+  "built_at": "2026-12-17T09:04:54",
+  "built_at_utc": "2026-12-17T14:04:54+00:00",
+  "n_sims": 5000,
+  "match_rate": 0.8674698795180723,
+  "unmatched": [
+    "Brock Lampe",
+    "Cole Payton",
+    "Emmanuel Henderson Jr.",
+    "JP Richardson",
+    "Ja'Mori Maclin",
+    "Jacob De Jesus",
+    "Ricky White III",
+    "Rivaldo Fairweather",
+    "Rocco Underwood",
+    "Scotty Miller",
+    "Stephen Gosnell"
+  ],
+  "slate_date": "2026-12-19",
+  "slate_name": "Sat slate"
+}
