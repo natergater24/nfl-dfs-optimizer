@@ -1,9 +1,9 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.978494623655914,
-  "sims_fingerprint": "fb0d06ef038a9dd94c02b93b5b4799693715eb3472031dbc8fc3508dba59e5d7",
-  "built_at_utc": "2026-12-18T19:09:35+00:00",
+  "stats_match_rate": 0.9777777777777777,
+  "sims_fingerprint": "b92ff55c8e895d07a074f072b1c730a37abc572caa568333753a2c90eac4f084",
+  "built_at_utc": "2026-12-18T23:31:29+00:00",
   "games": [
     {
       "game": "CLE@DET",
@@ -19,21 +19,21 @@
       "home": "BKN",
       "tip": "2026-12-18T19:30:00",
       "total": 213.5,
-      "home_spread": 4.0
+      "home_spread": 3.5
     },
     {
       "game": "UTA@BOS",
       "away": "UTA",
       "home": "BOS",
       "tip": "2026-12-18T19:30:00",
-      "total": 223.5,
-      "home_spread": -12.5
+      "total": 225.5,
+      "home_spread": -11.5
     }
   ],
   "draft_group_id": 158400,
   "name": "Turbo",
   "start": "2026-12-18T19:30:00",
   "n_games": 3,
-  "odds_remaining": "426",
+  "odds_remaining": "424",
   "slate_date": "2026-12-18"
 }

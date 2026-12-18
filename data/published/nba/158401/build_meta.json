@@ -1,24 +1,24 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.988950276243094,
-  "sims_fingerprint": "ddb87a588858c5f6640ed4c36875e68d0d82c56373c0469aeafdc9f9307434d0",
-  "built_at_utc": "2026-12-18T19:09:57+00:00",
+  "stats_match_rate": 0.9888888888888889,
+  "sims_fingerprint": "0c471d0e5c18837c634a93d638e93187a388cb4f94af81198f4c1b27d177434d",
+  "built_at_utc": "2026-12-18T23:31:51+00:00",
   "games": [
     {
       "game": "CHI@SAS",
       "away": "CHI",
       "home": "SAS",
       "tip": "2026-12-18T20:00:00",
-      "total": 223.5,
-      "home_spread": -13.0
+      "total": 224.5,
+      "home_spread": -12.5
     },
     {
       "game": "HOU@MEM",
       "away": "HOU",
       "home": "MEM",
       "tip": "2026-12-18T20:00:00",
-      "total": 222.0,
+      "total": 223.5,
       "home_spread": 5.0
     },
     {
@@ -26,16 +26,16 @@
       "away": "LAC",
       "home": "MIA",
       "tip": "2026-12-18T20:00:00",
-      "total": 229.5,
-      "home_spread": -10.25
+      "total": 230.5,
+      "home_spread": -10.0
     },
     {
       "game": "LAL@MIN",
       "away": "LAL",
       "home": "MIN",
       "tip": "2026-12-18T20:00:00",
-      "total": 225.0,
-      "home_spread": -3.5
+      "total": 225.5,
+      "home_spread": -2.0
     },
     {
       "game": "PHX@MIL",
@@ -58,6 +58,6 @@
   "name": "Night",
   "start": "2026-12-18T20:00:00",
   "n_games": 6,
-  "odds_remaining": "426",
+  "odds_remaining": "424",
   "slate_date": "2026-12-18"
 }
