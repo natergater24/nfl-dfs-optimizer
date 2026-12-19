@@ -1,0 +1,47 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9590163934426229,
+  "sims_fingerprint": "57b6c766071edaddf7360be0e7876f2e34baa2b7549c2ef97c24bddd81619467",
+  "built_at_utc": "2026-12-19T19:00:33+00:00",
+  "games": [
+    {
+      "game": "POR@CHA",
+      "away": "POR",
+      "home": "CHA",
+      "tip": "2026-12-19T18:00:00",
+      "total": 212.5,
+      "home_spread": 3.5
+    },
+    {
+      "game": "ORL@ATL",
+      "away": "ORL",
+      "home": "ATL",
+      "tip": "2026-12-19T19:00:00",
+      "total": 215.5,
+      "home_spread": -4.5
+    },
+    {
+      "game": "CHI@DAL",
+      "away": "CHI",
+      "home": "DAL",
+      "tip": "2026-12-19T20:00:00",
+      "total": 227.5,
+      "home_spread": -6.5
+    },
+    {
+      "game": "LAL@DEN",
+      "away": "LAL",
+      "home": "DEN",
+      "tip": "2026-12-19T21:00:00",
+      "total": 232.5,
+      "home_spread": -5.5
+    }
+  ],
+  "draft_group_id": 158408,
+  "name": "Main",
+  "start": "2026-12-19T18:00:00",
+  "n_games": 4,
+  "odds_remaining": "422",
+  "slate_date": "2026-12-19"
+}

@@ -1,26 +1,18 @@
 [
   {
-    "draft_group_id": 158396,
+    "draft_group_id": 158408,
     "name": "Main",
-    "start": "2026-12-18T19:00:00",
-    "games": 12,
-    "day": "2026-12-18",
+    "start": "2026-12-19T18:00:00",
+    "games": 4,
+    "day": "2026-12-19",
     "published": true
   },
   {
-    "draft_group_id": 158400,
-    "name": "Turbo",
-    "start": "2026-12-18T19:30:00",
-    "games": 3,
-    "day": "2026-12-18",
-    "published": true
-  },
-  {
-    "draft_group_id": 158401,
+    "draft_group_id": 158412,
     "name": "Night",
-    "start": "2026-12-18T20:00:00",
-    "games": 6,
-    "day": "2026-12-18",
+    "start": "2026-12-19T20:00:00",
+    "games": 2,
+    "day": "2026-12-19",
     "published": true
   }
 ]
