@@ -1,0 +1,63 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9830508474576272,
+  "sims_fingerprint": "ed3c72af2d1a76ce4dd514c4cbe89524f7d587c024082fc70046184316b5efa2",
+  "built_at_utc": "2026-12-20T19:01:22+00:00",
+  "games": [
+    {
+      "game": "SAC@MIA",
+      "away": "SAC",
+      "home": "MIA",
+      "tip": "2026-12-20T18:00:00",
+      "total": 232.5,
+      "home_spread": -13.5
+    },
+    {
+      "game": "UTA@CLE",
+      "away": "UTA",
+      "home": "CLE",
+      "tip": "2026-12-20T18:00:00",
+      "total": 237.5,
+      "home_spread": -7.5
+    },
+    {
+      "game": "OKC@ATL",
+      "away": "OKC",
+      "home": "ATL",
+      "tip": "2026-12-20T19:00:00",
+      "total": 229.0,
+      "home_spread": 1.0
+    },
+    {
+      "game": "SAS@NOP",
+      "away": "SAS",
+      "home": "NOP",
+      "tip": "2026-12-20T19:00:00",
+      "total": 225.5,
+      "home_spread": 10.5
+    },
+    {
+      "game": "DET@BOS",
+      "away": "DET",
+      "home": "BOS",
+      "tip": "2026-12-20T20:00:00",
+      "total": 214.5,
+      "home_spread": -9.0
+    },
+    {
+      "game": "GSW@MIL",
+      "away": "GSW",
+      "home": "MIL",
+      "tip": "2026-12-20T20:00:00",
+      "total": 232.5,
+      "home_spread": 3.5
+    }
+  ],
+  "draft_group_id": 158617,
+  "name": "Main",
+  "start": "2026-12-20T18:00:00",
+  "n_games": 6,
+  "odds_remaining": "416",
+  "slate_date": "2026-12-20"
+}

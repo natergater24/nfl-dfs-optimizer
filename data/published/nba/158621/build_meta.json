@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9811320754716981,
+  "sims_fingerprint": "f2bf606577cde11f4bd424586b71afe1122391b59767b1da30d8a0a504f69283",
+  "built_at_utc": "2026-12-20T19:01:39+00:00",
+  "games": [
+    {
+      "game": "OKC@ATL",
+      "away": "OKC",
+      "home": "ATL",
+      "tip": "2026-12-20T19:00:00",
+      "total": 229.0,
+      "home_spread": 1.0
+    },
+    {
+      "game": "SAS@NOP",
+      "away": "SAS",
+      "home": "NOP",
+      "tip": "2026-12-20T19:00:00",
+      "total": 225.5,
+      "home_spread": 10.5
+    }
+  ],
+  "draft_group_id": 158621,
+  "name": "Turbo",
+  "start": "2026-12-20T19:00:00",
+  "n_games": 2,
+  "odds_remaining": "416",
+  "slate_date": "2026-12-20"
+}
