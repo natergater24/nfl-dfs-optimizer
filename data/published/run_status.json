@@ -1,44 +1,43 @@
 {
-  "stage": "thursday",
-  "started": "2026-12-17T09:00:08",
-  "finished": "2026-12-17T09:04:55",
+  "stage": "sunday",
+  "started": "2026-12-20T09:00:09",
+  "finished": "2026-12-20T09:05:36",
   "ok": true,
   "steps": [
     {
-      "name": "salaries_if_stale",
-      "started": "2026-12-17T09:00:08",
-      "finished": "2026-12-17T09:00:08",
+      "name": "salaries",
+      "started": "2026-12-20T09:00:09",
+      "finished": "2026-12-20T09:00:11",
       "ok": true,
-      "message": "skipped: this week's salaries are already downloaded"
+      "message": "581 players, 11 games (draftkings)"
     },
     {
       "name": "stats_if_missing",
-      "started": "2026-12-17T09:00:08",
-      "finished": "2026-12-17T09:00:08",
+      "started": "2026-12-20T09:00:11",
+      "finished": "2026-12-20T09:00:11",
       "ok": true,
       "message": "skipped: stats current through 2026 week 14"
     },
     {
       "name": "vegas",
-      "started": "2026-12-17T09:00:08",
-      "finished": "2026-12-17T09:00:08",
+      "started": "2026-12-20T09:00:11",
+      "finished": "2026-12-20T09:00:12",
       "ok": true,
-      "message": "32 games with lines; Odds API requests remaining: 432"
+      "message": "29 games with lines; Odds API requests remaining: 418"
     },
     {
       "name": "build",
-      "started": "2026-12-17T09:00:08",
-      "finished": "2026-12-17T09:03:15",
+      "started": "2026-12-20T09:00:12",
+      "finished": "2026-12-20T09:03:11",
       "ok": true,
-      "message": "9 contest types built; name match rate 85%; unmatched: AJ Henning, Adam Randall, Ahmani Marshall, Al-Jay Henderson, Anthony Smith, Antwane Wells Jr., Austin Reed, Ben Mann, Brady Boyd, CJ Dippre"
+      "message": "9 contest types built; name match rate 84%; unmatched: AJ Henning, Adam Randall, Ahmani Marshall, Al-Jay Henderson, Anthony Smith, Antwane Wells Jr., Austin Reed, Ben Mann, Brady Boyd, CJ Dippre"
     },
     {
       "name": "other_slates",
-      "started": "2026-12-17T09:03:15",
-      "finished": "2026-12-17T09:04:55",
+      "started": "2026-12-20T09:03:11",
+      "finished": "2026-12-20T09:05:36",
       "ok": true,
-      "message": "2 of 2 other slate(s) built: Thu-Mon, Sat"
+      "message": "5 of 6 other slate(s) built: Sun-Mon, Early Only, Afternoon Only, Afternoon Turbo, Primetime; WARNING: Mon-Thu slate not rebuilt (RuntimeError)"
     }
-  ],
-  "publish": "published to GitHub"
+  ]
 }
