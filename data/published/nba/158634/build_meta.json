@@ -2,8 +2,8 @@
   "n_sims": 10000,
   "seed": 20261023,
   "stats_match_rate": 1.0,
-  "sims_fingerprint": "2a16732d8f43909db87e1964426892c7d9c63252113db90fef7b3219ce1a5dd9",
-  "built_at_utc": "2026-12-21T19:01:25+00:00",
+  "sims_fingerprint": "57e5305744a756d4500abb225e237461cff4f68eac7d5d53481f540706532926",
+  "built_at_utc": "2026-12-21T23:31:22+00:00",
   "games": [
     {
       "game": "CHI@MIA",
@@ -18,7 +18,7 @@
       "away": "POR",
       "home": "BKN",
       "tip": "2026-12-21T19:30:00",
-      "total": 218.5,
+      "total": 220.5,
       "home_spread": 9.5
     }
   ],
@@ -26,6 +26,6 @@
   "name": "Turbo",
   "start": "2026-12-21T19:30:00",
   "n_games": 2,
-  "odds_remaining": "412",
+  "odds_remaining": "410",
   "slate_date": "2026-12-21"
 }
