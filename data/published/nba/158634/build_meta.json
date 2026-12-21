@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 1.0,
+  "sims_fingerprint": "2a16732d8f43909db87e1964426892c7d9c63252113db90fef7b3219ce1a5dd9",
+  "built_at_utc": "2026-12-21T19:01:25+00:00",
+  "games": [
+    {
+      "game": "CHI@MIA",
+      "away": "CHI",
+      "home": "MIA",
+      "tip": "2026-12-21T19:30:00",
+      "total": 235.5,
+      "home_spread": -7.5
+    },
+    {
+      "game": "POR@BKN",
+      "away": "POR",
+      "home": "BKN",
+      "tip": "2026-12-21T19:30:00",
+      "total": 218.5,
+      "home_spread": 9.5
+    }
+  ],
+  "draft_group_id": 158634,
+  "name": "Turbo",
+  "start": "2026-12-21T19:30:00",
+  "n_games": 2,
+  "odds_remaining": "412",
+  "slate_date": "2026-12-21"
+}
