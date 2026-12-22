@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9464285714285714,
+  "sims_fingerprint": "c5b1d44b11e6447307169e6443895e681923d9ac5c7eb683c1ad428432ec459f",
+  "built_at_utc": "2026-12-22T19:01:09+00:00",
+  "games": [
+    {
+      "game": "DET@OKC",
+      "away": "DET",
+      "home": "OKC",
+      "tip": "2026-12-22T20:00:00",
+      "total": 218.5,
+      "home_spread": -1.5
+    },
+    {
+      "game": "DAL@GSW",
+      "away": "DAL",
+      "home": "GSW",
+      "tip": "2026-12-22T22:30:00",
+      "total": 227.5,
+      "home_spread": -3.0
+    }
+  ],
+  "draft_group_id": 158657,
+  "name": "Night",
+  "start": "2026-12-22T20:00:00",
+  "n_games": 2,
+  "odds_remaining": "408",
+  "slate_date": "2026-12-22"
+}
