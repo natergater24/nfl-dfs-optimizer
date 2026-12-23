@@ -1,0 +1,103 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9749216300940439,
+  "sims_fingerprint": "fd062946a2706fba6ec790d28f2c45b07be1a476ac46bc140788dde54875fa87",
+  "built_at_utc": "2026-12-23T19:01:13+00:00",
+  "games": [
+    {
+      "game": "CHA@ORL",
+      "away": "CHA",
+      "home": "ORL",
+      "tip": "2026-12-23T19:00:00",
+      "total": 207.5,
+      "home_spread": -3.5
+    },
+    {
+      "game": "CLE@WAS",
+      "away": "CLE",
+      "home": "WAS",
+      "tip": "2026-12-23T19:00:00",
+      "total": 225.0,
+      "home_spread": 8.5
+    },
+    {
+      "game": "DET@ATL",
+      "away": "DET",
+      "home": "ATL",
+      "tip": "2026-12-23T19:00:00",
+      "total": 219.5,
+      "home_spread": -2.5
+    },
+    {
+      "game": "CHI@MIA",
+      "away": "CHI",
+      "home": "MIA",
+      "tip": "2026-12-23T19:30:00",
+      "total": 237.5,
+      "home_spread": -9.0
+    },
+    {
+      "game": "HOU@PHI",
+      "away": "HOU",
+      "home": "PHI",
+      "tip": "2026-12-23T19:30:00",
+      "total": 225.5,
+      "home_spread": 5.5
+    },
+    {
+      "game": "POR@BOS",
+      "away": "POR",
+      "home": "BOS",
+      "tip": "2026-12-23T19:30:00",
+      "total": 216.5,
+      "home_spread": -10.0
+    },
+    {
+      "game": "SAS@BKN",
+      "away": "SAS",
+      "home": "BKN",
+      "tip": "2026-12-23T19:30:00",
+      "total": 215.5,
+      "home_spread": 11.0
+    },
+    {
+      "game": "UTA@NYK",
+      "away": "UTA",
+      "home": "NYK",
+      "tip": "2026-12-23T19:30:00",
+      "total": 224.0,
+      "home_spread": -6.0
+    },
+    {
+      "game": "MIN@MIL",
+      "away": "MIN",
+      "home": "MIL",
+      "tip": "2026-12-23T20:00:00",
+      "total": 228.5,
+      "home_spread": 10.5
+    },
+    {
+      "game": "OKC@NOP",
+      "away": "OKC",
+      "home": "NOP",
+      "tip": "2026-12-23T20:00:00",
+      "total": 226.0,
+      "home_spread": 2.0
+    },
+    {
+      "game": "TOR@MEM",
+      "away": "TOR",
+      "home": "MEM",
+      "tip": "2026-12-23T20:00:00",
+      "total": 217.0,
+      "home_spread": -6.5
+    }
+  ],
+  "draft_group_id": 158664,
+  "name": "Main",
+  "start": "2026-12-23T19:00:00",
+  "n_games": 11,
+  "odds_remaining": "404",
+  "slate_date": "2026-12-23"
+}
