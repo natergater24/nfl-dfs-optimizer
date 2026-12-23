@@ -1,16 +1,16 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.9749216300940439,
-  "sims_fingerprint": "fd062946a2706fba6ec790d28f2c45b07be1a476ac46bc140788dde54875fa87",
-  "built_at_utc": "2026-12-23T19:01:13+00:00",
+  "stats_match_rate": 0.9744408945686901,
+  "sims_fingerprint": "da923195b90ab72a36fc0c3e13f884a0339849277e62c7b5686e293639ca4c23",
+  "built_at_utc": "2026-12-23T23:31:11+00:00",
   "games": [
     {
       "game": "CHA@ORL",
       "away": "CHA",
       "home": "ORL",
       "tip": "2026-12-23T19:00:00",
-      "total": 207.5,
+      "total": 209.0,
       "home_spread": -3.5
     },
     {
@@ -18,8 +18,8 @@
       "away": "CLE",
       "home": "WAS",
       "tip": "2026-12-23T19:00:00",
-      "total": 225.0,
-      "home_spread": 8.5
+      "total": 226.5,
+      "home_spread": 10.0
     },
     {
       "game": "DET@ATL",
@@ -34,15 +34,15 @@
       "away": "CHI",
       "home": "MIA",
       "tip": "2026-12-23T19:30:00",
-      "total": 237.5,
-      "home_spread": -9.0
+      "total": 236.5,
+      "home_spread": -8.5
     },
     {
       "game": "HOU@PHI",
       "away": "HOU",
       "home": "PHI",
       "tip": "2026-12-23T19:30:00",
-      "total": 225.5,
+      "total": 224.5,
       "home_spread": 5.5
     },
     {
@@ -51,14 +51,14 @@
       "home": "BOS",
       "tip": "2026-12-23T19:30:00",
       "total": 216.5,
-      "home_spread": -10.0
+      "home_spread": -10.5
     },
     {
       "game": "SAS@BKN",
       "away": "SAS",
       "home": "BKN",
       "tip": "2026-12-23T19:30:00",
-      "total": 215.5,
+      "total": 216.0,
       "home_spread": 11.0
     },
     {
@@ -66,31 +66,31 @@
       "away": "UTA",
       "home": "NYK",
       "tip": "2026-12-23T19:30:00",
-      "total": 224.0,
-      "home_spread": -6.0
+      "total": 226.5,
+      "home_spread": -8.5
     },
     {
       "game": "MIN@MIL",
       "away": "MIN",
       "home": "MIL",
       "tip": "2026-12-23T20:00:00",
-      "total": 228.5,
-      "home_spread": 10.5
+      "total": 227.0,
+      "home_spread": 11.5
     },
     {
       "game": "OKC@NOP",
       "away": "OKC",
       "home": "NOP",
       "tip": "2026-12-23T20:00:00",
-      "total": 226.0,
-      "home_spread": 2.0
+      "total": 226.5,
+      "home_spread": 2.5
     },
     {
       "game": "TOR@MEM",
       "away": "TOR",
       "home": "MEM",
       "tip": "2026-12-23T20:00:00",
-      "total": 217.0,
+      "total": 218.5,
       "home_spread": -6.5
     }
   ],
@@ -98,6 +98,6 @@
   "name": "Main",
   "start": "2026-12-23T19:00:00",
   "n_games": 11,
-  "odds_remaining": "404",
+  "odds_remaining": "402",
   "slate_date": "2026-12-23"
 }
