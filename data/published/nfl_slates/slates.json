@@ -1,50 +1,26 @@
 [
   {
-    "draft_group_id": 158281,
+    "draft_group_id": 158532,
     "contest_type_id": 21,
-    "start": "2026-12-20T13:00:00",
-    "game_count": 13,
-    "name": "Sun-Mon",
+    "start": "2026-12-24T20:15:00",
+    "game_count": 16,
+    "name": "Thu-Mon",
     "published": true
   },
   {
-    "draft_group_id": 158280,
+    "draft_group_id": 158575,
     "contest_type_id": 21,
-    "start": "2026-12-20T13:00:00",
-    "game_count": 8,
-    "name": "Early Only",
-    "published": true
-  },
-  {
-    "draft_group_id": 158282,
-    "contest_type_id": 21,
-    "start": "2026-12-20T16:05:00",
+    "start": "2026-12-25T13:00:00",
     "game_count": 3,
-    "name": "Afternoon Only",
+    "name": "Fri",
     "published": true
   },
   {
-    "draft_group_id": 158283,
+    "draft_group_id": 158576,
     "contest_type_id": 21,
-    "start": "2026-12-20T16:25:00",
+    "start": "2026-12-25T16:30:00",
     "game_count": 2,
-    "name": "Afternoon Turbo",
+    "name": "Afternoon",
     "published": true
-  },
-  {
-    "draft_group_id": 158284,
-    "contest_type_id": 21,
-    "start": "2026-12-20T20:20:00",
-    "game_count": 2,
-    "name": "Primetime",
-    "published": true
-  },
-  {
-    "draft_group_id": 158324,
-    "contest_type_id": 21,
-    "start": "2026-12-21T20:15:00",
-    "game_count": 2,
-    "name": "Mon-Thu",
-    "published": false
   }
 ]

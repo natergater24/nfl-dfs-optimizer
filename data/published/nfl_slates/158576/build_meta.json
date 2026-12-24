@@ -1,0 +1,30 @@
+{
+  "draft_group_id": 158576,
+  "contest_type_id": 21,
+  "start": "2026-12-25T16:30:00",
+  "game_count": 2,
+  "name": "Afternoon",
+  "source": "draftkings",
+  "players": 103,
+  "built_at": "2026-12-24T09:06:27",
+  "built_at_utc": "2026-12-24T14:06:27+00:00",
+  "n_sims": 5000,
+  "match_rate": 0.8452380952380952,
+  "unmatched": [
+    "Brock Lampe",
+    "Dallen Bentley",
+    "Dane Key",
+    "Emmanuel Henderson Jr.",
+    "Ja'Mori Maclin",
+    "Jacob De Jesus",
+    "Jordan Waters",
+    "Mitchell Fraboni",
+    "Ricky White III",
+    "Sam Ehlinger",
+    "Stephen Gosnell",
+    "Ty Simpson",
+    "Zach Horton"
+  ],
+  "slate_date": "2026-12-25",
+  "slate_name": "Afternoon slate"
+}
