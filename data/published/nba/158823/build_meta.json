@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9846153846153847,
+  "sims_fingerprint": "a4c5b1f2f4181f9128dbd7fe37b81ef8f711507738a9299c0b6493863bf0b4c0",
+  "built_at_utc": "2026-12-25T19:00:21+00:00",
+  "games": [
+    {
+      "game": "MIA@BOS",
+      "away": "MIA",
+      "home": "BOS",
+      "tip": "2026-12-25T14:30:00",
+      "total": 226.5,
+      "home_spread": -6.5
+    },
+    {
+      "game": "PHI@LAL",
+      "away": "PHI",
+      "home": "LAL",
+      "tip": "2026-12-25T17:00:00",
+      "total": 219.5,
+      "home_spread": -1.0
+    }
+  ],
+  "draft_group_id": 158823,
+  "name": "Afternoon",
+  "start": "2026-12-25T14:30:00",
+  "n_games": 2,
+  "odds_remaining": "398",
+  "slate_date": "2026-12-25"
+}
