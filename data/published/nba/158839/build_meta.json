@@ -1,0 +1,39 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9647058823529412,
+  "sims_fingerprint": "668c2bc8ce0bb42490ff8d2832b92c972d18572d5047b393808ddfbe1ae80b46",
+  "built_at_utc": "2026-12-26T19:00:54+00:00",
+  "games": [
+    {
+      "game": "DET@CHI",
+      "away": "DET",
+      "home": "CHI",
+      "tip": "2026-12-26T20:00:00",
+      "total": 225.5,
+      "home_spread": 4.5
+    },
+    {
+      "game": "PHX@DAL",
+      "away": "PHX",
+      "home": "DAL",
+      "tip": "2026-12-26T20:00:00",
+      "total": 220.5,
+      "home_spread": -2.5
+    },
+    {
+      "game": "MEM@LAC",
+      "away": "MEM",
+      "home": "LAC",
+      "tip": "2026-12-26T22:30:00",
+      "total": 221.5,
+      "home_spread": 9.0
+    }
+  ],
+  "draft_group_id": 158839,
+  "name": "Night",
+  "start": "2026-12-26T20:00:00",
+  "n_games": 3,
+  "odds_remaining": "394",
+  "slate_date": "2026-12-26"
+}
