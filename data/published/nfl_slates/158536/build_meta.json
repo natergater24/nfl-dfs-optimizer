@@ -1,0 +1,32 @@
+{
+  "draft_group_id": 158536,
+  "contest_type_id": 21,
+  "start": "2026-12-27T16:05:00",
+  "game_count": 2,
+  "name": "Afternoon Only",
+  "source": "draftkings",
+  "players": 108,
+  "built_at": "2026-12-27T09:08:44",
+  "built_at_utc": "2026-12-27T14:08:44+00:00",
+  "n_sims": 5000,
+  "match_rate": 0.8192771084337349,
+  "unmatched": [
+    "Cameron Dorner",
+    "Cameron Ross",
+    "Garrett Nussmeier",
+    "James Winchester",
+    "Joel Wilson",
+    "Khalil Dinkins",
+    "Kurtis Rourke",
+    "Nick Singleton",
+    "Omari Evans",
+    "Patrick Gurd",
+    "Roman Hemby",
+    "Thomas Odukoya",
+    "Tyren Montgomery",
+    "Wesley Grimes",
+    "Will Pauling"
+  ],
+  "slate_date": "2026-12-27",
+  "slate_name": "Afternoon Only slate"
+}
