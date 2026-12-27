@@ -32,5 +32,6 @@
       "ok": true,
       "message": "4 of 6 other slate(s) built: Sun-Mon, Early Only, Afternoon Only, Primetime; WARNING: Mon-Thu slate not rebuilt (RuntimeError); WARNING: Main slate not rebuilt (RuntimeError)"
     }
-  ]
+  ],
+  "publish": "published to GitHub"
 }

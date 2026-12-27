@@ -1,0 +1,55 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9793103448275862,
+  "sims_fingerprint": "fbdccc58d07d6e5e0efc7bb60f7150d13c6d45e81223d450fe96e78ff705bcda",
+  "built_at_utc": "2026-12-27T19:01:59+00:00",
+  "games": [
+    {
+      "game": "BKN@NYK",
+      "away": "BKN",
+      "home": "NYK",
+      "tip": "2026-12-27T18:00:00",
+      "total": 212.5,
+      "home_spread": -10.5
+    },
+    {
+      "game": "CHA@MIA",
+      "away": "CHA",
+      "home": "MIA",
+      "tip": "2026-12-27T18:00:00",
+      "total": 216.0,
+      "home_spread": -10.0
+    },
+    {
+      "game": "MIL@ORL",
+      "away": "MIL",
+      "home": "ORL",
+      "tip": "2026-12-27T18:00:00",
+      "total": 222.0,
+      "home_spread": -8.5
+    },
+    {
+      "game": "UTA@SAC",
+      "away": "UTA",
+      "home": "SAC",
+      "tip": "2026-12-27T18:00:00",
+      "total": 234.5,
+      "home_spread": 2.5
+    },
+    {
+      "game": "WAS@CLE",
+      "away": "WAS",
+      "home": "CLE",
+      "tip": "2026-12-27T18:00:00",
+      "total": 228.5,
+      "home_spread": -10.0
+    }
+  ],
+  "draft_group_id": 158910,
+  "name": "Early",
+  "start": "2026-12-27T18:00:00",
+  "n_games": 5,
+  "odds_remaining": "388",
+  "slate_date": "2026-12-27"
+}
