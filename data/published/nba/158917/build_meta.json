@@ -1,24 +1,24 @@
 {
   "n_sims": 10000,
   "seed": 20261023,
-  "stats_match_rate": 0.9841269841269841,
-  "sims_fingerprint": "6732792aab64a0fb52d2a6bb9a5a790f45c0db514db5e3491dca6f8ef4583e18",
-  "built_at_utc": "2026-12-27T19:03:15+00:00",
+  "stats_match_rate": 0.9827586206896551,
+  "sims_fingerprint": "9a5dd7208f80a47462c204b96b6bf7889511a812169b4d42c732993dc3881149",
+  "built_at_utc": "2026-12-27T23:31:48+00:00",
   "games": [
     {
       "game": "MEM@LAL",
       "away": "MEM",
       "home": "LAL",
       "tip": "2026-12-27T21:00:00",
-      "total": 221.5,
-      "home_spread": -2.5
+      "total": 222.5,
+      "home_spread": -2.0
     },
     {
       "game": "PHI@LAC",
       "away": "PHI",
       "home": "LAC",
       "tip": "2026-12-27T21:00:00",
-      "total": 221.5,
+      "total": 219.5,
       "home_spread": 9.5
     }
   ],
@@ -26,6 +26,6 @@
   "name": "Night",
   "start": "2026-12-27T21:00:00",
   "n_games": 2,
-  "odds_remaining": "388",
+  "odds_remaining": "386",
   "slate_date": "2026-12-27"
 }
