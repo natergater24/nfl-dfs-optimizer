@@ -2,8 +2,8 @@
   "n_sims": 10000,
   "seed": 20261023,
   "stats_match_rate": 1.0,
-  "sims_fingerprint": "f12196b238aa4a65099e435004501149aaf954c60dc79765055b7baf11332295",
-  "built_at_utc": "2026-12-28T19:00:35+00:00",
+  "sims_fingerprint": "6578a3ca37b678a0aa40a87726ce48e75b4979122c5bcf573b5e6666a3d47213",
+  "built_at_utc": "2026-12-28T23:30:31+00:00",
   "games": [
     {
       "game": "NOP@TOR",
@@ -11,7 +11,7 @@
       "home": "TOR",
       "tip": "2026-12-28T19:30:00",
       "total": 223.0,
-      "home_spread": -4.0
+      "home_spread": -4.5
     },
     {
       "game": "CLE@BOS",
@@ -34,14 +34,14 @@
       "away": "MIN",
       "home": "DEN",
       "tip": "2026-12-28T22:30:00",
-      "total": 230.5,
-      "home_spread": -5.5
+      "total": 229.5,
+      "home_spread": -6.5
     }
   ],
   "draft_group_id": 158924,
   "name": "Main",
   "start": "2026-12-28T19:30:00",
   "n_games": 4,
-  "odds_remaining": "384",
+  "odds_remaining": "382",
   "slate_date": "2026-12-28"
 }
