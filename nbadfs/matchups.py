@@ -17,7 +17,7 @@ from .stats import MAX_AGE_H
 
 BOX_URL = ("https://github.com/sportsdataverse/sportsdataverse-data/releases/download/"
            "espn_nba_player_boxscores/player_box_{year}.parquet")
-ESPN_TO_DK = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "UTAH": "UTA", "WSH": "WAS", "PHX": "PHO"}
+ESPN_TO_DK = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "UTAH": "UTA", "WSH": "WAS"}
 N_GAMES = 10
 GROUP_OF = {"PG": "G", "SG": "G", "SF": "F", "PF": "F", "C": "C"}
 MATCHUP_COLUMNS = ["mu_group", "mu_rank", "mu_ratio", "mu_label", "mu_color", "mu_text"]

@@ -282,3 +282,8 @@ Docs brought up to date against the code (USER_MANUAL, README, specs, plans). Cu
   after sims/lineups/backups). Box failure -> WARNING in the step message, no ratings, build continues.
 - nbadfs_app: data.load_slate merges LINEUP_MATCHUP into lineups; views lineup_table/pool_table Matchup column,
   swap_text tag, builder_records chips prefer mu_* (implied-total fallback). results.player_day_rows copies mu_*.
+
+2026-12-29 Phoenix team code fix
+- DraftKings' NBA slates use PHX for Phoenix, not PHO. vegas.TEAM_ABBR and matchups.ESPN_TO_DK mapped to PHO, so Phoenix
+  players never got their Vegas line (league average used; line_missing True) and Phoenix's opponents got no matchup
+  rating. TEAM_ABBR now says PHX; ESPN_TO_DK no longer lists Phoenix (ESPN and DK agree). Older plan docs still say PHO.

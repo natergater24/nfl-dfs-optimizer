@@ -17,9 +17,19 @@ def _games():
 
 def test_team_abbr_covers_all_30_with_dk_codes():
     assert len(vegas.TEAM_ABBR) == 30 and len(set(vegas.TEAM_ABBR.values())) == 30
-    for code in ("PHO", "NOP", "SAS", "GSW", "NYK", "BKN", "UTA", "WAS"):
+    for code in ("PHX", "NOP", "SAS", "GSW", "NYK", "BKN", "UTA", "WAS"):
         assert code in vegas.TEAM_ABBR.values()
-    assert vegas.TEAM_ABBR["Phoenix Suns"] == "PHO"
+    assert vegas.TEAM_ABBR["Phoenix Suns"] == "PHX"            # DraftKings' real code; "PHO" never matched a slate
+
+
+def test_phoenix_line_uses_the_code_on_draftkings_slates():
+    ev = {"home_team": "Phoenix Suns", "away_team": "Golden State Warriors", "commence_time": "2026-12-29T02:10:00Z",
+          "bookmakers": [{"key": "b", "markets": [
+              {"key": "totals", "outcomes": [{"name": "Over", "point": 230.0}, {"name": "Under", "point": 230.0}]},
+              {"key": "spreads", "outcomes": [{"name": "Phoenix Suns", "point": -4.0},
+                                              {"name": "Golden State Warriors", "point": 4.0}]}]}]}
+    phx = vegas.team_lines([ev], dt.date(2026, 12, 28)).set_index("team").loc["PHX"]
+    assert phx.opp == "GSW" and phx.spread == -4.0 and phx.implied_total == 117.0
 
 
 def test_team_lines_filters_day_and_implied():

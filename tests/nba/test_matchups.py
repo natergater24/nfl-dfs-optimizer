@@ -56,11 +56,11 @@ def test_dk_points_bonus():
 
 
 def test_espn_codes_map_to_dk():
-    espn = ["GS", "NO", "NY", "SA", "UTAH", "WSH", "PHX"]                  # ESPN's real codes, hard-coded
-    dk = ["GSW", "NOP", "NYK", "SAS", "UTA", "WAS", "PHO"]
+    espn = ["GS", "NO", "NY", "SA", "UTAH", "WSH"]                         # ESPN's real codes, hard-coded
+    dk = ["GSW", "NOP", "NYK", "SAS", "UTA", "WAS"]
     teams = [t for t in sorted(TEAM_ABBR.values()) if t not in dk] + espn
     dvp = M.defense_vs_position(box_scores(teams))
-    assert set(dk) <= set(dvp["defense"])
+    assert set(dk) <= set(dvp["defense"]) and "PHX" in set(dvp["defense"])   # ESPN and DK both use PHX
     assert set(TEAM_ABBR.values()) == set(dvp["defense"])
     assert set(espn).isdisjoint(set(dvp["defense"]))
     assert set(dvp["group"]) == {"G", "F", "C"} and len(dvp) == 90
