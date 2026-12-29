@@ -1,0 +1,39 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9878048780487805,
+  "sims_fingerprint": "91aaedc152d3b2ac25c3fd0a90576cb403f8c3197a71425a2f10cba738266c82",
+  "built_at_utc": "2026-12-29T19:01:14+00:00",
+  "games": [
+    {
+      "game": "MIA@DAL",
+      "away": "MIA",
+      "home": "DAL",
+      "tip": "2026-12-29T20:00:00",
+      "total": 230.5,
+      "home_spread": 1.5
+    },
+    {
+      "game": "MIL@OKC",
+      "away": "MIL",
+      "home": "OKC",
+      "tip": "2026-12-29T20:00:00",
+      "total": 226.5,
+      "home_spread": -12.0
+    },
+    {
+      "game": "SAS@MEM",
+      "away": "SAS",
+      "home": "MEM",
+      "tip": "2026-12-29T20:00:00",
+      "total": 218.5,
+      "home_spread": 3.5
+    }
+  ],
+  "draft_group_id": 158939,
+  "name": "Turbo",
+  "start": "2026-12-29T20:00:00",
+  "n_games": 3,
+  "odds_remaining": "380",
+  "slate_date": "2026-12-29"
+}

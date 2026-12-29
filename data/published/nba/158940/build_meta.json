@@ -1,0 +1,39 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9896907216494846,
+  "sims_fingerprint": "c9f2d3206008c8d6f2a6f234dccbeab3a9f459b69be0a5d66597fae92b6a760c",
+  "built_at_utc": "2026-12-29T19:01:59+00:00",
+  "games": [
+    {
+      "game": "BKN@POR",
+      "away": "BKN",
+      "home": "POR",
+      "tip": "2026-12-29T22:00:00",
+      "total": 223.0,
+      "home_spread": -9.5
+    },
+    {
+      "game": "PHI@SAC",
+      "away": "PHI",
+      "home": "SAC",
+      "tip": "2026-12-29T22:00:00",
+      "total": 229.0,
+      "home_spread": 9.5
+    },
+    {
+      "game": "HOU@LAL",
+      "away": "HOU",
+      "home": "LAL",
+      "tip": "2026-12-29T22:30:00",
+      "total": 225.0,
+      "home_spread": 1.5
+    }
+  ],
+  "draft_group_id": 158940,
+  "name": "Night",
+  "start": "2026-12-29T22:00:00",
+  "n_games": 3,
+  "odds_remaining": "380",
+  "slate_date": "2026-12-29"
+}
