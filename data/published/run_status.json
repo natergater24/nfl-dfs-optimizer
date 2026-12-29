@@ -1,37 +1,22 @@
 {
-  "stage": "sunday_late",
-  "started": "2026-12-27T11:45:05",
-  "finished": "2026-12-27T11:48:38",
+  "stage": "tuesday",
+  "started": "2026-12-29T09:00:06",
+  "finished": "2026-12-29T09:00:13",
   "ok": true,
   "steps": [
     {
       "name": "salaries",
-      "started": "2026-12-27T11:45:05",
-      "finished": "2026-12-27T11:45:07",
+      "started": "2026-12-29T09:00:06",
+      "finished": "2026-12-29T09:00:08",
       "ok": true,
-      "message": "426 players, 8 games (draftkings)"
+      "message": "574 players, 11 games (draftkings)"
     },
     {
-      "name": "vegas_if_stale",
-      "started": "2026-12-27T11:45:07",
-      "finished": "2026-12-27T11:45:07",
+      "name": "stats",
+      "started": "2026-12-29T09:00:08",
+      "finished": "2026-12-29T09:00:13",
       "ok": true,
-      "message": "skipped: lines fetched 160 min ago"
-    },
-    {
-      "name": "build",
-      "started": "2026-12-27T11:45:07",
-      "finished": "2026-12-27T11:46:58",
-      "ok": true,
-      "message": "9 contest types built; name match rate 83%; unmatched: AJ Henning, Ahmani Marshall, Al-Jay Henderson, Anderson Castle, Antwane Wells Jr., Austin Reed, Brady Boyd, CJ Dippre, Cameron Dorner, Cameron Ross"
-    },
-    {
-      "name": "other_slates",
-      "started": "2026-12-27T11:46:58",
-      "finished": "2026-12-27T11:48:38",
-      "ok": true,
-      "message": "4 of 6 other slate(s) built: Sun-Mon, Early Only, Afternoon Only, Primetime; WARNING: Mon-Thu slate not rebuilt (RuntimeError); WARNING: Main slate not rebuilt (RuntimeError)"
+      "message": "23407 player-weeks through 2026 week 16; model fit on 2112 team-games; actual points filled for 2757 player-slates"
     }
-  ],
-  "publish": "published to GitHub"
+  ]
 }
