@@ -1,0 +1,55 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9801324503311258,
+  "sims_fingerprint": "8d5be7baee9d0d6cbc51c414ec8d8e36f073451c242b8961ddd9ac9ae2a549b1",
+  "built_at_utc": "2026-12-30T19:07:39+00:00",
+  "games": [
+    {
+      "game": "NOP@DET",
+      "away": "NOP",
+      "home": "DET",
+      "tip": "2026-12-30T19:00:00",
+      "total": 218.0,
+      "home_spread": -9.5
+    },
+    {
+      "game": "WAS@TOR",
+      "away": "WAS",
+      "home": "TOR",
+      "tip": "2026-12-30T19:30:00",
+      "total": 218.0,
+      "home_spread": -8.5
+    },
+    {
+      "game": "BOS@CHI",
+      "away": "BOS",
+      "home": "CHI",
+      "tip": "2026-12-30T20:00:00",
+      "total": 226.5,
+      "home_spread": 12.5
+    },
+    {
+      "game": "NYK@UTA",
+      "away": "NYK",
+      "home": "UTA",
+      "tip": "2026-12-30T21:00:00",
+      "total": 225.5,
+      "home_spread": 4.5
+    },
+    {
+      "game": "PHI@PHX",
+      "away": "PHI",
+      "home": "PHX",
+      "tip": "2026-12-30T21:00:00",
+      "total": 222.0,
+      "home_spread": -3.5
+    }
+  ],
+  "draft_group_id": 159097,
+  "name": "Main",
+  "start": "2026-12-30T19:00:00",
+  "n_games": 5,
+  "odds_remaining": "376",
+  "slate_date": "2026-12-30"
+}
