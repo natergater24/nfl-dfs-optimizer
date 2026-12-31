@@ -1,50 +1,18 @@
 [
   {
-    "draft_group_id": 158535,
+    "draft_group_id": 158864,
     "contest_type_id": 21,
-    "start": "2026-12-27T13:00:00",
-    "game_count": 10,
-    "name": "Sun-Mon",
+    "start": "2026-12-31T20:15:00",
+    "game_count": 16,
+    "name": "Thu-Mon",
     "published": true
   },
   {
-    "draft_group_id": 158534,
+    "draft_group_id": 158903,
     "contest_type_id": 21,
-    "start": "2026-12-27T13:00:00",
-    "game_count": 6,
-    "name": "Early Only",
-    "published": true
-  },
-  {
-    "draft_group_id": 158536,
-    "contest_type_id": 21,
-    "start": "2026-12-27T16:05:00",
+    "start": "2027-01-02T16:30:00",
     "game_count": 2,
-    "name": "Afternoon Only",
+    "name": "Sat",
     "published": true
-  },
-  {
-    "draft_group_id": 158537,
-    "contest_type_id": 21,
-    "start": "2026-12-27T20:20:00",
-    "game_count": 2,
-    "name": "Primetime",
-    "published": true
-  },
-  {
-    "draft_group_id": 158589,
-    "contest_type_id": 21,
-    "start": "2026-12-28T20:15:00",
-    "game_count": 2,
-    "name": "Mon-Thu",
-    "published": false
-  },
-  {
-    "draft_group_id": 155989,
-    "contest_type_id": 21,
-    "start": "2027-01-03T13:00:00",
-    "game_count": 11,
-    "name": "Main",
-    "published": false
   }
 ]

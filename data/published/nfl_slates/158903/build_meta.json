@@ -1,0 +1,32 @@
+{
+  "draft_group_id": 158903,
+  "contest_type_id": 21,
+  "start": "2027-01-02T16:30:00",
+  "game_count": 2,
+  "name": "Sat",
+  "source": "draftkings",
+  "players": 112,
+  "built_at": "2026-12-31T09:05:24",
+  "built_at_utc": "2026-12-31T14:05:24+00:00",
+  "n_sims": 5000,
+  "match_rate": 0.8369565217391305,
+  "unmatched": [
+    "Cameron Ross",
+    "Carter Bradley",
+    "Garrett Nussmeier",
+    "Ian Wheeler",
+    "J'Mari Taylor",
+    "James Winchester",
+    "Michael Wortham",
+    "Omari Evans",
+    "Quentin Moore",
+    "Sam Hartman",
+    "Tejhaun Palmer",
+    "Thomas Odukoya",
+    "Travis Hunter",
+    "Trebor Pena",
+    "Tyler Ott"
+  ],
+  "slate_date": "2027-01-02",
+  "slate_name": "Sat slate"
+}
