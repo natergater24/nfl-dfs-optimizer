@@ -1,18 +1,18 @@
 [
   {
-    "draft_group_id": 159111,
+    "draft_group_id": 159169,
     "name": "Main",
-    "start": "2026-12-31T15:00:00",
-    "games": 4,
-    "day": "2026-12-31",
+    "start": "2027-01-01T19:30:00",
+    "games": 5,
+    "day": "2027-01-01",
     "published": true
   },
   {
-    "draft_group_id": 159115,
+    "draft_group_id": 159173,
     "name": "Night",
-    "start": "2026-12-31T20:00:00",
-    "games": 3,
-    "day": "2026-12-31",
+    "start": "2027-01-01T20:30:00",
+    "games": 2,
+    "day": "2027-01-01",
     "published": true
   }
 ]

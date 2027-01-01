@@ -1,0 +1,55 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9793103448275862,
+  "sims_fingerprint": "7f54b65b95c5addeea3ce0fef94beb6ac61f9374ddf9335f9678f47641d6bd16",
+  "built_at_utc": "2027-01-01T19:03:10+00:00",
+  "games": [
+    {
+      "game": "LAC@TOR",
+      "away": "LAC",
+      "home": "TOR",
+      "tip": "2027-01-01T19:30:00",
+      "total": 218.5,
+      "home_spread": -9.5
+    },
+    {
+      "game": "ORL@DET",
+      "away": "ORL",
+      "home": "DET",
+      "tip": "2027-01-01T19:30:00",
+      "total": 212.0,
+      "home_spread": -7.0
+    },
+    {
+      "game": "PHI@MIL",
+      "away": "PHI",
+      "home": "MIL",
+      "tip": "2027-01-01T20:00:00",
+      "total": 229.5,
+      "home_spread": 13.5
+    },
+    {
+      "game": "DAL@HOU",
+      "away": "DAL",
+      "home": "HOU",
+      "tip": "2027-01-01T20:30:00",
+      "total": 219.5,
+      "home_spread": -13.5
+    },
+    {
+      "game": "BOS@UTA",
+      "away": "BOS",
+      "home": "UTA",
+      "tip": "2027-01-01T21:30:00",
+      "total": 225.5,
+      "home_spread": 8.5
+    }
+  ],
+  "draft_group_id": 159169,
+  "name": "Main",
+  "start": "2027-01-01T19:30:00",
+  "n_games": 5,
+  "odds_remaining": "498",
+  "slate_date": "2027-01-01"
+}

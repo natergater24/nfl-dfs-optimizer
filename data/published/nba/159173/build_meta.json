@@ -1,0 +1,31 @@
+{
+  "n_sims": 10000,
+  "seed": 20261023,
+  "stats_match_rate": 0.9833333333333333,
+  "sims_fingerprint": "06d6902a9b75f3fae37778ce62faacf63876c6370e8ab8a8e08e253aadb186d0",
+  "built_at_utc": "2027-01-01T19:03:26+00:00",
+  "games": [
+    {
+      "game": "DAL@HOU",
+      "away": "DAL",
+      "home": "HOU",
+      "tip": "2027-01-01T20:30:00",
+      "total": 219.5,
+      "home_spread": -13.5
+    },
+    {
+      "game": "BOS@UTA",
+      "away": "BOS",
+      "home": "UTA",
+      "tip": "2027-01-01T21:30:00",
+      "total": 225.5,
+      "home_spread": 8.5
+    }
+  ],
+  "draft_group_id": 159173,
+  "name": "Night",
+  "start": "2027-01-01T20:30:00",
+  "n_games": 2,
+  "odds_remaining": "498",
+  "slate_date": "2027-01-01"
+}
